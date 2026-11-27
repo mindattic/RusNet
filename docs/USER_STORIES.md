@@ -38,3 +38,10 @@ _Nothing recorded yet._
 | RN-T15 | 2026-11-10 | chore | closed | Crash recovery / fleet sync: commit the regenerated docs/USER_STORIES.md left uncommitted after other tickets closed elsewhere | — |
 | RN-T16 | 2026-11-10 | chore | closed | Adopt the shared docs-site pipeline: turn on GitHub Pages | — |
 | RN-T17 | 2026-11-17 | docs | closed | Update USER_STORIES.md | — |
+| RN-T18 | 2026-11-24 | fix | wont-do | Hunt the whole repo for real bugs with no time limit and fix every confirmed one | portfolio reset: generic bughunt sweep |
+| RN-T19 | 2026-11-25 | feature | wont-do | Replace RusNet run.ps1 (337 lines, deploys to C:\Apps\RusNet) with a wrapper over deploy-lib.ps1 whose override block covers the nested WPF viewer and the Python side; Redeploy fills R:\MindAttic\Apps\RusNet\{Debug,Release}, plus a generated run.bat. Outcome: Run Debug and Run Release each start the viewer with its Python side | duplicate of MAT-T293 (double-run filing by the planner, 2026-11-25) |
+| RN-T20 | 2026-11-25 | feature | open | Replace RusNet run.ps1 (337 lines, deploys to C:\Apps\RusNet) with a wrapper over deploy-lib.ps1 whose override block covers the nested WPF viewer and the Python side; Redeploy fills R:\MindAttic\Apps\RusNet\{Debug,Release}, plus a generated run.bat. Outcome: Run Debug and Run Release each start the viewer with its Python side | — |
+| RN-T21 | 2026-11-25 | chore | open | Delete the old C:\Apps\RusNet deploy now that R:\MindAttic\Apps\RusNet runs. Outcome: the folder is gone | — |
+| RN-T22 | 2026-11-27 | feature | open | RusNet on the shared run menu on R:; the C: copy removed | — |
+| RN-T23 | 2026-11-27 | feature | open | run.ps1 wraps deploy-lib.ps1 and deploys to R:\MindAttic\Apps\RusNet | — |
+| RN-T24 | 2026-11-27 | feature | open | The old C:\Apps\RusNet folder is deleted | — |

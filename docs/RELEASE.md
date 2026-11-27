@@ -1,0 +1,44 @@
+---
+layer: release
+status: living
+---
+# RusNet — Release charter
+
+> The one finish line this repo is working toward. Every open ticket in this repo sits under one of the epics
+> below, and every epic is part of the milestone. Work that does not fit is out of scope until this milestone is
+> reached (owner, 2026-11-27, MAT-T319).
+
+## 1. What this is
+A local-network inventory scanner (Python, stdlib core) that maps the network you administer to a standard JSON
+file (schema v1) and a self-contained interactive HTML report, with Python and .NET WebView2 desktop viewers.
+
+## 2. The milestone: RusNet 1.0, on R: {#milestone}
+- **Milestone:** MS-79, "RusNet 1.0 on the shared run menu, deployed only from R:"
+- **Published means:** internal tool on `R:\MindAttic\Apps\RusNet\{Debug,Release}` via `run.ps1`; the Python
+  core also runs straight from the checkout.
+- **The natural stopping point:** 1.0 already scans, classifies and reports. What is left is moving its custom
+  337-line `run.ps1` (C:\Apps\RusNet) onto the shared run menu and R:, and removing the C: copy. Then it is done.
+
+## 3. Done when (acceptance checks)
+1. exists — `R:\MindAttic\Apps\RusNet\Release` holds the viewer and its Python side, and `C:\Apps\RusNet` does
+   not exist.
+2. signoff — the owner opens Run Release, clicks Scan, and the network report renders.
+
+## 4. Epics, in priority order
+| Priority | Epic (ticket) | What it delivers | Features |
+|---|---|---|---|
+| 900 | RN-T22 R: cutover | Shared run menu on R:; C: copy removed | RN-T23 Shared run menu on R: (990), RN-T24 Remove the C: deploy (980) |
+
+One epic: 1.0 is feature-complete; the cutover is the only remaining system.
+
+## 5. Out of scope (not before this milestone)
+- New discovery methods, schema v2, scheduled/diff scans, a macOS/Linux installer.
+- Generic sweeps: exhaustive bughunts.
+
+## 6. Current verified state
+- 1.0.0 (2da6032, RN-T9): scan, JSON + HTML report, both desktop viewers with Scan (3a3c7f6, RN-T4).
+- Bughunt parser fixes (ec6062c, RN-T11); SMB host classification (0da6305, RN-T12).
+
+## 7. Decision record
+- 2026-11-27 — charter drafted from README/AGENTS/code/tickets; Legion vote: Approve, unanimous among voters that answered (plurality quorum reached), no dissent (6 of 9 voters answered).
+- Triage: 3 open → done 0, duplicate 0, wont-do 1, kept 2 (RN-T20, RN-T21), new 0.
