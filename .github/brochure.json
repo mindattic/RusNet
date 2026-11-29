@@ -1,0 +1,55 @@
+{
+  "$schema": "https://raw.githubusercontent.com/mindattic/MindAttic.Agency/main/shared/brochure/brochure.schema.json",
+  "kind": "tool",
+  "tagline": "See every device on your network, in one file you can share.",
+  "summary": "RusNet scans the network you administer and maps every reachable device: what it is, who made it, what it runs and which services it offers, as a standard JSON map and a single self-contained interactive HTML report.",
+  "pitchTitle": "A network inventory you can open anywhere",
+  "pitch": [
+    "Most home and office networks are a mystery past the router's own device list. RusNet sweeps your local subnets and gathers everything devices will tell you about themselves, then writes it down in a form you can keep, search and send to someone else.",
+    "It finds devices with an ICMP ping sweep, the ARP neighbour table and the announcements devices broadcast on purpose over SSDP/UPnP and mDNS/Bonjour. It then identifies each one as far as it will reveal: hostname, MAC vendor, a coarse OS guess, the common service ports it has open, and a device-type guess such as router, printer, NAS, camera, phone, TV or PC.",
+    "The result is two files. `network-map.json` follows a documented schema, and `network-map.htm` is one self-contained page with summary tiles, charts, a radial network map, collapsible device groups, live search and a light and dark theme. No server, works offline, and any RusNet viewer opens any RusNet JSON.",
+    "RusNet is built for visibility, not intrusion. It uses only standard, benign discovery and never attempts to log in to, exploit or evade anything. Scan only networks you own or are authorized to assess."
+  ],
+  "audience": [
+    { "title": "Home network owners", "text": "Find out what is actually on your Wi-Fi, from the smart TV to the device nobody remembers buying." },
+    { "title": "Small-office administrators", "text": "Keep a dated, shareable inventory of every reachable device and the services it exposes." },
+    { "title": "Tinkerers and developers", "text": "A stdlib-only Python core with a documented JSON schema you can feed into your own tools." }
+  ],
+  "features": [
+    { "title": "Finds every device", "text": "Ping sweep, ARP table, SSDP/UPnP and mDNS/Bonjour discovery across auto-detected local networks, or one network you name with `-n`." },
+    { "title": "Identifies what it finds", "text": "Hostnames from reverse DNS, NetBIOS and mDNS, vendors from the IEEE OUI list, an OS guess from reply TTL, and a device-type guess from offline heuristics." },
+    { "title": "Light service probe", "text": "A plain TCP connect to common service ports, with a short banner, or the full service-port list with `--full-ports`." },
+    { "title": "A standard JSON map", "text": "`network-map.json` follows schema v1, documented in the repo, so any RusNet viewer can render anyone's scan." },
+    { "title": "One self-contained report", "text": "Summary tiles, donut and bar charts, a radial network map, device groups, per-device detail, context menus and live search, all in one offline HTML file." },
+    { "title": "Three ways to view", "text": "Open the report in any browser, or use the Python (pywebview) or .NET WebView2 desktop app, both of which can run a scan from their own **Scan** button." },
+    { "title": "No dependencies for the core", "text": "Scanning, the JSON map and the HTML report need only Python 3.9 or later and its standard library, on Windows, macOS or Linux." }
+  ],
+  "stepsTitle": "From scan to shareable map",
+  "steps": [
+    { "title": "Scan", "text": "Run `python -m rusnet scan` to sweep the networks your machine is on." },
+    { "title": "Identify", "text": "RusNet resolves names, vendors, open services and a likely device type for each host." },
+    { "title": "Open the report", "text": "Add `--open` to view the interactive map straight away, or open the HTML file later on any machine." },
+    { "title": "Share the JSON", "text": "Send the `.json`; anyone can drop it onto a RusNet viewer and see the whole report." }
+  ],
+  "quickstart": {
+    "title": "Scan your network in one command",
+    "text": "The core needs nothing but Python 3.9 or later.",
+    "lang": "powershell",
+    "code": "git clone https://github.com/mindattic/RusNet.git\ncd RusNet\npython -m rusnet scan --open\npython -m rusnet scan -n 192.168.1.0/24\npython -m rusnet report network-map.json"
+  },
+  "stack": ["Python 3.9+", "HTML, CSS and JavaScript", ".NET 10", "WPF", "WebView2"],
+  "ecosystem": {
+    "text": "RusNet's report reuses MindAttic.Components for its themes, buttons, tags, modals, toolbar and sun and moon theme toggle. Those sources are vendored into the report, so every page stays a single self-contained file.",
+    "related": [
+      { "name": "MindAttic.Components", "text": "The shared UI components behind the viewer" },
+      { "name": "ProcessLogger", "text": "Another small diagnostic tool: logs every Windows process start, exit and focus change" }
+    ]
+  },
+  "status": {
+    "stage": "Released",
+    "headline": "1.0 works end to end",
+    "text": "Live scanning, the JSON map, the self-contained report and both desktop viewers with a Scan button all work in 1.0.0. The remaining milestone work is moving the deployment onto the shared MindAttic run menu.",
+    "milestone": "RusNet 1.0 on the shared run menu, deployed from one standard location."
+  },
+  "callToAction": "Map your network"
+}
