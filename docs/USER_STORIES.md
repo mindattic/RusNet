@@ -44,7 +44,7 @@ _Nothing recorded yet._
 | RN-T21 | 2026-11-25 | chore | open | Delete the old C:\Apps\RusNet deploy now that R:\MindAttic\Apps\RusNet runs. Outcome: the folder is gone | — |
 | RN-T22 | 2026-11-27 | feature | open | RusNet on the shared run menu on R:; the C: copy removed | — |
 | RN-T23 | 2026-11-27 | feature | open | run.ps1 wraps deploy-lib.ps1 and deploys to R:\MindAttic\Apps\RusNet | — |
-| RN-T24 | 2026-11-27 | feature | open | The old C:\Apps\RusNet folder is deleted | — |
+| RN-T24 | 2026-11-27 | feature | open | No C: copy of RusNet is left on the machine | — |
 | RN-T25 | 2026-11-27 | feature | wont-do | MS-79 check #1 (exists) fails: Release deploy on R: | portfolio reset: covered by the milestone's own tasks; the check passes when they are done (steward does not re-propose a declined check ticket) |
 | RN-T26 | 2026-11-29 | feature | closed | Replace the README-rendered GitHub Page with a marketing brochure (.github/brochure.json, shared Agency generator, MAT-T356) | e432bd8 |
 | RN-T27 | 2026-11-29 | chore | closed | README.md becomes the standard short pointer to the repo's MindAttic docs wiki page; its full content moves to docs/overview.md, the wiki front page (MAT-T355) | — |

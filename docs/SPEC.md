@@ -10,6 +10,8 @@ status: living
 > in the tree. `docs/RELEASE.md` says which part of this the current milestone delivers.
 
 ## 1. Product definition
+In `docs/ECOSYSTEM.md` RusNet is a **product** (an app): it uses the platform for UI and shipping and owns none of those concerns.
+
 RusNet scans the network you administer and gives you every reachable device, what it is and how it connects, as a
 standard JSON map (schema v1) and one self-contained interactive HTML report. The core is Python stdlib only; the
 viewer runs in a browser, in a pywebview window, or in a .NET WebView2 app with a Scan button. 1.0 is feature
@@ -60,7 +62,7 @@ complete; the finished product is 1.0 on the shared run menu, installed only fro
   As the owner, I want RusNet on the shared run menu, so that it installs like every other MindAttic app.
   Acceptance: Given Redeploy, when it runs, then `R:\MindAttic\Apps\RusNet\{Debug,Release}` hold the viewer and its
   Python side, and Run Release starts the viewer.
-#### F4.2 Remove the C: deploy — RN-T24 — MS-79
+#### F4.2 No C: copy left — RN-T24 — MS-79
 - **Delete the old deploy** — RN-T21 — MS-79
   Acceptance: `C:\Apps\RusNet` does not exist, and Scan in Run Release renders a report.
 
@@ -70,6 +72,7 @@ complete; the finished product is 1.0 on the shared run menu, installed only fro
 - `docs/SCHEMA.md` and `rusnet/model.py` change together (RN-LAW-2).
 
 ## 6. Interfaces and dependencies
+Platform concerns it uses (`docs/ECOSYSTEM.md`): UI controls — **MindAttic.Components** (vendored viewer components); shipping — the shared run menu (`run.ps1` over `deploy-lib.ps1`, to R:).
 - **MindAttic.Components** (vendored viewer components), the shared run menu (`deploy-lib.ps1`).
 - No MindAttic repo consumes RusNet.
 
@@ -81,3 +84,4 @@ complete; the finished product is 1.0 on the shared run menu, installed only fro
 | Date | Change to scope | Ticket |
 |---|---|---|
 | 2026-11-30 | Specification written from BIBLE, RELEASE, the code and the ticket history; MS-79 confirmed as the finished product | MAT-T394 |
+| 2026-11-30 | MAT-T462 source-to-sea pass: 1 renamed, 0 buckets, 0 requires added, 2 cross-repo tasks re-seated (RN-T20 from MAT-T293, RN-T21 from MAT-T261, related links kept) | MAT-T465 |
