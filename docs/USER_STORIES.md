@@ -45,3 +45,13 @@ _Nothing recorded yet._
 | RN-T22 | 2026-11-27 | feature | open | RusNet on the shared run menu on R:; the C: copy removed | — |
 | RN-T23 | 2026-11-27 | feature | open | run.ps1 wraps deploy-lib.ps1 and deploys to R:\MindAttic\Apps\RusNet | — |
 | RN-T24 | 2026-11-27 | feature | open | The old C:\Apps\RusNet folder is deleted | — |
+| RN-T25 | 2026-11-27 | feature | wont-do | MS-79 check #1 (exists) fails: Release deploy on R: | portfolio reset: covered by the milestone's own tasks; the check passes when they are done (steward does not re-propose a declined check ticket) |
+| RN-T26 | 2026-11-29 | feature | closed | Replace the README-rendered GitHub Page with a marketing brochure (.github/brochure.json, shared Agency generator, MAT-T356) | e432bd8 |
+| RN-T27 | 2026-11-29 | chore | closed | README.md becomes the standard short pointer to the repo's MindAttic docs wiki page; its full content moves to docs/overview.md, the wiki front page (MAT-T355) | — |
+| RN-T28 | 2026-11-30 | feature | closed | Benign local discovery of every reachable device and what it is | built |
+| RN-T29 | 2026-11-30 | feature | closed | Ping, ARP, SSDP, mDNS, ports, OUI, offline classification | built |
+| RN-T30 | 2026-11-30 | feature | closed | A standard JSON map and a self-contained HTML report, viewed anywhere | built |
+| RN-T31 | 2026-11-30 | feature | closed | Offline HTML report, pywebview and WPF viewers with Scan | built |
+| RN-T32 | 2026-11-30 | feature | closed | Every scan writes network-map.json (schema v1) and one offline network-map.htm with the viewer and data inlined | built: rusnet/report.py, docs/SCHEMA.md, BIBLE RN-LAW-4 |
+| RN-T33 | 2026-11-30 | feature | closed | One deploy script and N.0.0 versions | built |
+| RN-T34 | 2026-11-30 | feature | closed | deploy.ps1 installs prerequisites; 1.0.0 | built |

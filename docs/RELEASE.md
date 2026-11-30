@@ -42,3 +42,4 @@ One epic: 1.0 is feature-complete; the cutover is the only remaining system.
 ## 7. Decision record
 - 2026-11-27 — charter drafted from README/AGENTS/code/tickets; Legion vote: Approve, unanimous among voters that answered (plurality quorum reached), no dissent (6 of 9 voters answered).
 - Triage: 3 open → done 0, duplicate 0, wont-do 1, kept 2 (RN-T20, RN-T21), new 0.
+- 2026-11-30 — MAT-T360 consolidation (MAT-T394): 5 open → done 0, superseded 0, wont-do 0, kept 5. Spec: built 8, active 2, next milestones 0 — MS-79 is the finished product. Permanent rejections moved to docs/SPEC.md §2.2.

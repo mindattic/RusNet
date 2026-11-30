@@ -13,6 +13,10 @@ RusNet is a home/office **network-inventory** tool in the spirit of Fing or Angr
 for networks you own or are authorised to assess. It uses only standard, benign discovery - it does
 not attempt to log in to, exploit, or evade anything.
 
+## Scope
+
+The complete product, built or not, is written down in [SPEC.md](SPEC.md): every epic, feature and story, each marked built or with the milestone that delivers it, plus what is never in the product. The current finish line is [RELEASE.md](RELEASE.md).
+
 ## What it does
 
 - **Finds every device** on your local subnet(s): an ICMP ping sweep, the ARP neighbour table, and
