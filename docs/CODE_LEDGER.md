@@ -29,7 +29,7 @@ are written by agents and kept on regeneration; a folder row (ending in `/`) cov
 | `rusnet/discovery/` | RN-T29 | assigned | ping, ARP, SSDP, mDNS, DNS/NetBIOS, ports, OUI, interfaces: one module per discovery method |
 | `rusnet/model.py` | RN-T2 | assigned | schema v1 dataclasses, to_dict and from_dict (the standard map, read and written here since RN-T36); history credit RN-T9 was the version bump only |
 | `rusnet/paths.py` | RN-T8 | assigned | real Downloads folder (SHGetKnownFolderPath, registry fallback) |
-| `rusnet/report.py` | RN-T32 | assigned | self-contained report and empty viewer; history credit RN-T4 was the Scan button; its Google Fonts link is debt RN-T37 |
+| `rusnet/report.py` | RN-T32 | assigned | self-contained report and empty viewer; history credit RN-T4 was the Scan button; its Google Fonts link was removed (RN-T37, closed): the report fetches nothing |
 | `rusnet/scanner.py` | RN-T29 | assigned | orchestrates every discovery step and classification (R1) |
 | `rusnet/__init__.py` | RN-T9 | assigned | package docstring and __version__ |
 | `rusnet/__main__.py` | RN-T35 | assigned | `python -m rusnet` entry to the CLI |
