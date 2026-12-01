@@ -40,6 +40,9 @@ complete; the finished product is 1.0 on the shared run menu, installed only fro
 - **S1.1.2 Discovery that answers** — RN-T3 — built
 - **S1.1.3 SMB hosts classified** — RN-T12 — built
   Evidence: 0da6305.
+- **S1.0.1 CLI joins scan and report** (membrane, built) — RN-T35 — built
+  The `rusnet` CLI and `python -m rusnet` drive E1 and hand its Scan to E2; the test suite covers both. Joins E1 and E2
+  (R17). Evidence: 414620d.
 
 ### E2. Reports and viewers — RN-T30 — built
 #### F2.1 Report and desktop viewers — RN-T31 — built
@@ -49,6 +52,12 @@ complete; the finished product is 1.0 on the shared run menu, installed only fro
   viewer and data inlined are written. Evidence: `rusnet/report.py`, `docs/SCHEMA.md`.
 - **S2.1.2 Scan from the viewer** — RN-T4 — built
 - **S2.1.3 Reports default to Downloads** — RN-T8 — built
+- **S2.1.4 Schema v1 read in one place** (debt) — RN-T36 — MS-79
+  Acceptance: Given an existing `network-map.json`, when `rusnet report` runs, then the same `.htm` is written, schema v1 is
+  parsed only in `model.py` (`Scan.from_dict`), and `cli.py` holds no schema field names.
+- **S2.1.5 Report fetches nothing** (debt) — RN-T37 — MS-79
+  Acceptance: Given a written report, when opened offline and online, then it renders the same and requests nothing outside
+  the file (RN-LAW-4); `viewer.htm` regenerated.
 
 ### E3. Install and versioning — RN-T33 — built
 #### F3.1 Deploy script and 1.0.0 — RN-T34 — built
@@ -85,3 +94,4 @@ Platform concerns it uses (`docs/ECOSYSTEM.md`): UI controls — **MindAttic.Com
 |---|---|---|
 | 2026-11-30 | Specification written from BIBLE, RELEASE, the code and the ticket history; MS-79 confirmed as the finished product | MAT-T394 |
 | 2026-11-30 | MAT-T462 single-source pass: 1 renamed, 0 buckets, 0 requires added, 2 cross-repo tasks re-seated (RN-T20 from MAT-T293, RN-T21 from MAT-T261, related links kept) | MAT-T465 |
+| 2026-12-01 | Build-up plan phase (comb): built membrane S1.0.1 (RN-T35) recorded under E1; debt S2.1.4 (RN-T36) and S2.1.5 (RN-T37) filed under F2.1 without reopening it (R13) | RN-T36 |
