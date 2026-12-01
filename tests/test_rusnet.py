@@ -11,7 +11,6 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from rusnet import classify
-from rusnet.cli import _load_scan
 from rusnet.discovery import arp, interfaces, oui, ping, ports
 from rusnet.model import Host, Interface, Port, Scan
 from rusnet.report import build_html
@@ -196,7 +195,8 @@ class ReportTests(unittest.TestCase):
             json.dump(s.to_dict(), fh)
             path = fh.name
         try:
-            s2 = _load_scan(path)
+            with open(path, encoding="utf-8") as fh:
+                s2 = Scan.from_dict(json.load(fh))
             self.assertEqual(len(s2.hosts), 1)
             self.assertEqual(s2.hosts[0].device_type, "Router / gateway")
             self.assertEqual(s2.hosts[0].ports[0].service, "HTTP")

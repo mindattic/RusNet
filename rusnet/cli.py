@@ -69,34 +69,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
 
 def _load_scan(path: str) -> Scan:
     with open(path, encoding="utf-8") as fh:
-        data = json.load(fh)
-    scan = Scan()
-    # Rehydrate just enough for the report; the report re-serialises from the model.
-    from .model import Host, Interface, Port
-    scan.tool = data.get("tool", "RusNet")
-    scan.version = data.get("version", __version__)
-    scan.scanner_host = data.get("scanner_host", "")
-    scan.started_at = data.get("started_at", "")
-    scan.finished_at = data.get("finished_at", "")
-    scan.networks = data.get("networks", [])
-    scan.stats = data.get("stats", {})
-    for i in data.get("interfaces", []):
-        # Every interface field is optional in the schema, including name (which the dataclass needs).
-        fields = {k: i.get(k) for k in Interface.__annotations__ if k in i}
-        fields.setdefault("name", "")
-        scan.interfaces.append(Interface(**fields))
-    for h in data.get("hosts", []):
-        host = Host(ip=h.get("ip", ""))
-        for k in ("mac", "vendor", "hostname", "is_up", "is_self", "is_gateway",
-                  "rtt_ms", "ttl", "os_guess", "device_type", "model"):
-            if k in h:
-                setattr(host, k, h[k])
-        host.sources = h.get("sources", [])
-        host.details = h.get("details", {})
-        host.ports = [Port(number=p["number"], service=p.get("service", ""), banner=p.get("banner", ""))
-                      for p in h.get("ports", [])]
-        scan.hosts.append(host)
-    return scan
+        return Scan.from_dict(json.load(fh))
 
 
 def cmd_report(args: argparse.Namespace) -> int:

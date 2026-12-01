@@ -28,6 +28,10 @@ class Port:
     def to_dict(self) -> Dict[str, Any]:
         return {"number": self.number, "service": self.service, "banner": self.banner}
 
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "Port":
+        return cls(number=data["number"], service=data.get("service", ""), banner=data.get("banner", ""))
+
 
 @dataclass
 class Host:
@@ -60,6 +64,18 @@ class Host:
         d["ports"] = [p.to_dict() for p in self.ports]
         return d
 
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "Host":
+        host = cls(ip=data.get("ip", ""))
+        for k in ("mac", "vendor", "hostname", "is_up", "is_self", "is_gateway",
+                  "rtt_ms", "ttl", "os_guess", "device_type", "model"):
+            if k in data:
+                setattr(host, k, data[k])
+        host.sources = data.get("sources", [])
+        host.details = data.get("details", {})
+        host.ports = [Port.from_dict(p) for p in data.get("ports", [])]
+        return host
+
 
 @dataclass
 class Interface:
@@ -76,6 +92,13 @@ class Interface:
 
     def to_dict(self) -> Dict[str, Any]:
         return dataclasses.asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "Interface":
+        # Every interface field is optional in the schema, including name (which the dataclass needs).
+        fields = {k: data.get(k) for k in cls.__annotations__ if k in data}
+        fields.setdefault("name", "")
+        return cls(**fields)
 
 
 @dataclass
@@ -131,3 +154,20 @@ class Scan:
             "interfaces": [i.to_dict() for i in self.interfaces],
             "hosts": [h.to_dict() for h in self.hosts],
         }
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "Scan":
+        """Rebuild a scan from its schema v1 JSON (the inverse of to_dict); missing fields take defaults."""
+        from . import __version__
+
+        scan = cls()
+        scan.tool = data.get("tool", "RusNet")
+        scan.version = data.get("version", __version__)
+        scan.scanner_host = data.get("scanner_host", "")
+        scan.started_at = data.get("started_at", "")
+        scan.finished_at = data.get("finished_at", "")
+        scan.networks = data.get("networks", [])
+        scan.stats = data.get("stats", {})
+        scan.interfaces = [Interface.from_dict(i) for i in data.get("interfaces", [])]
+        scan.hosts = [Host.from_dict(h) for h in data.get("hosts", [])]
+        return scan
