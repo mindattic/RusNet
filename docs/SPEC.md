@@ -56,9 +56,11 @@ complete; the finished product is 1.0 on the shared run menu, installed only fro
   Acceptance: Given an existing `network-map.json`, when `rusnet report` runs, then the same `.htm` is written, schema v1 is
   parsed only in `model.py` (`Scan.from_dict`), and `cli.py` holds no schema field names. Evidence: `Scan.from_dict` with
   `Host`/`Interface`/`Port.from_dict` in `rusnet/model.py`; a report from one JSON was byte-identical before and after.
-- **S2.1.5 Report fetches nothing** (debt) — RN-T37 — MS-79
+- **S2.1.5 Report fetches nothing** (debt) — RN-T37 — built
   Acceptance: Given a written report, when opened offline and online, then it renders the same and requests nothing outside
-  the file (RN-LAW-4); `viewer.htm` regenerated.
+  the file (RN-LAW-4); `viewer.htm` regenerated. Evidence: the Google Fonts links are gone from `_TEMPLATE`; a measured
+  render (headless Edge, R15) of a report and of `viewer.htm` made one request each (the file itself), no console errors,
+  and identical screenshots online and offline; the font stack falls back to an installed Outfit, else system-ui.
 
 ### E3. Install and versioning — RN-T33 — built
 #### F3.1 Deploy script and 1.0.0 — RN-T34 — built
@@ -97,3 +99,4 @@ Platform concerns it uses (`docs/ECOSYSTEM.md`): UI controls — **MindAttic.Com
 | 2026-11-30 | MAT-T462 single-source pass: 1 renamed, 0 buckets, 0 requires added, 2 cross-repo tasks re-seated (RN-T20 from MAT-T293, RN-T21 from MAT-T261, related links kept) | MAT-T465 |
 | 2026-12-01 | Build-up plan phase (comb): built membrane S1.0.1 (RN-T35) recorded under E1; debt S2.1.4 (RN-T36) and S2.1.5 (RN-T37) filed under F2.1 without reopening it (R13) | RN-T36 |
 | 2026-12-01 | Build: debt S2.1.4 built, schema v1 read only in `model.py` (`Scan.from_dict`); `cli._load_scan` only opens the file | RN-T36 |
+| 2026-12-01 | Build: debt S2.1.5 built, report head fetches nothing (Google Fonts links dropped, system font stack kept), `viewer.htm` regenerated | RN-T37 |
