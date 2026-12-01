@@ -57,5 +57,5 @@ _Nothing recorded yet._
 | RN-T34 | 2026-11-30 | feature | closed | deploy.ps1 installs prerequisites; 1.0.0 | built |
 | RN-T35 | 2026-12-01 | chore | closed | Built membrane (R13, R17): rusnet/cli.py and __main__.py join E1 (scan) and E2 (reports, viewer); tests/test_rusnet.py tests both | 414620d (rusnet/cli.py, rusnet/__main__.py, tests/test_rusnet.py) |
 | RN-T36 | 2026-12-01 | chore | closed | Abstract and rebuild schema v1 reading: move cli._load_scan into model.py as Scan.from_dict, so the schema is read and written in one file | 6e1b46a |
-| RN-T37 | 2026-12-01 | chore | open | Abstract and rebuild the report head: drop the Google Fonts links (RN-LAW-4, nothing fetched at view time) and regenerate viewer.htm | — |
+| RN-T37 | 2026-12-01 | chore | closed | Abstract and rebuild the report head: drop the Google Fonts links (RN-LAW-4, nothing fetched at view time) and regenerate viewer.htm | 8c1cefa |
 | RN-T38 | 2026-12-01 | feature | open | Membrane of RN-T22: the R: deploy (RN-T23) and the C: removal (RN-T24) meet at the viewer's path to its Python side; prove Scan from Run Release on R: with C: gone | — |
