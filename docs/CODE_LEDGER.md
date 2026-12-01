@@ -24,10 +24,10 @@ are written by agents and kept on regeneration; a folder row (ending in `/`) cov
 | `rusnet/assets/rusnet-viewer.css` | RN-T31 | assigned | the viewer's layout over the Components tokens |
 | `rusnet/assets/rusnet-viewer.js` | RN-T31 | assigned | the viewer page: load API, host hooks, charts, map, cards, detail (R1) |
 | `rusnet/classify.py` | RN-T29 | assigned | offline device type and OS guess; RN-T12's SMB rule is one branch |
-| `rusnet/cli.py` | RN-T35 | assigned | command surface joining E1 (scan) and E2 (report, viewer, Downloads default): built membrane (R17); its schema parsing is debt RN-T36 |
+| `rusnet/cli.py` | RN-T35 | assigned | command surface joining E1 (scan) and E2 (report, viewer, Downloads default): built membrane (R17); its schema parsing moved to `Scan.from_dict` (RN-T36, closed) |
 | `rusnet/desktop.py` | RN-T31 | assigned | pywebview host: open dialog (RN-T8) and Scan bridge (RN-T4), one feature (R1) |
 | `rusnet/discovery/` | RN-T29 | assigned | ping, ARP, SSDP, mDNS, DNS/NetBIOS, ports, OUI, interfaces: one module per discovery method |
-| `rusnet/model.py` | RN-T2 | assigned | schema v1 dataclasses and to_dict (the standard map); history credit RN-T9 was the version bump only |
+| `rusnet/model.py` | RN-T2 | assigned | schema v1 dataclasses, to_dict and from_dict (the standard map, read and written here since RN-T36); history credit RN-T9 was the version bump only |
 | `rusnet/paths.py` | RN-T8 | assigned | real Downloads folder (SHGetKnownFolderPath, registry fallback) |
 | `rusnet/report.py` | RN-T32 | assigned | self-contained report and empty viewer; history credit RN-T4 was the Scan button; its Google Fonts link is debt RN-T37 |
 | `rusnet/scanner.py` | RN-T29 | assigned | orchestrates every discovery step and classification (R1) |
