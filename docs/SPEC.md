@@ -72,7 +72,7 @@ complete; the finished product is 1.0 on the shared run menu, installed only fro
 #### F4.1 Shared run menu on R: — RN-T23 — MS-79
 - **run.ps1 over deploy-lib.ps1** — RN-T20 — MS-79
   As the owner, I want RusNet on the shared run menu, so that it installs like every other MindAttic app.
-  Acceptance: Given Redeploy, when it runs, then `R:\MindAttic\Apps\RusNet\{Debug,Release}` hold the viewer and its
+  Acceptance: Given Redeploy, when it runs, then `<Release folder>\RusNet\` holds the viewer and its
   Python side, and Run Release starts the viewer.
 #### F4.2 No C: copy left — RN-T24 — MS-79
 - **Delete the old deploy** — RN-T21 — MS-79

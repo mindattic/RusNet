@@ -4,14 +4,15 @@ rem  RusNet run (Windows)
 rem
 rem  Double-click for a menu (MAT-T67):
 rem    1) Deploy & Run - rebuild and redeploy BOTH halves (run.ps1 -Force -Launch):
-rem         Windows app -> C:\Apps\RusNet\Windows
-rem         Python app  -> C:\Apps\RusNet\Python
+rem         Windows app -> <Release folder>\RusNet\Windows
+rem         Python app  -> <Release folder>\RusNet\Python
 rem       then open RusNet.Viewer.exe. Extra arguments go to run.ps1.
 rem    2) Run - open the deployed RusNet.Viewer.exe without redeploying.
 rem ============================================================================
 setlocal EnableExtensions
 cd /d "%~dp0"
-set "APP_EXE=C:\Apps\RusNet\Windows\RusNet.Viewer.exe"
+set "APP_EXE="
+for /f "usebackq delims=" %%p in (`powershell -NoProfile -ExecutionPolicy Bypass -Command ". '%~dp0..\mindattic-agent-standard\shared\paths.ps1'; Get-MindAtticRelease"`) do set "APP_EXE=%%p\RusNet\Windows\RusNet.Viewer.exe"
 
 echo.
 echo   RusNet

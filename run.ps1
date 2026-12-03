@@ -2,10 +2,11 @@
 <#
 .SYNOPSIS
     The one script for RusNet: auto-installs any missing prerequisites via winget, then
-    builds and deploys both halves to C:\Apps\RusNet, and optionally launches the app.
+    builds and deploys both halves to <Release folder>\RusNet, and optionally launches the app.
 
 .DESCRIPTION
-    C:\Apps\RusNet\
+    <Release folder>\RusNet\   (Get-MindAtticRelease in mindattic-agent-standard\shared\paths.ps1:
+    env MINDATTIC_RELEASE, else setup.json ReleaseFolder, else <Temp folder>\Apps; MAT-T550)
       rusnet\      a vendored copy of this repo's rusnet\ Python package. RusNet.Viewer
                    .exe's Scan button walks up from its own folder looking for
                    rusnet\__main__.py (see FindRepoRoot in MainWindow.xaml.cs); this is
@@ -17,7 +18,7 @@
       run.bat      regenerated on every run; a desktop shortcut can point at it. Double-clicked it
                    opens a menu: 1) Deploy & Run reruns this script with -Force, then opens the
                    viewer; 2) Run opens the deployed viewer without calling this script. This
-                   script itself never prompts, so agents and /deploy can run it unattended.
+                   script itself never prompts, so agents and /release can run it unattended.
 
     Missing prerequisites (the .NET SDK, Python 3.9+, the Edge WebView2 runtime) are
     installed with winget, using the same silent posture and mid-process PATH refresh as
@@ -36,7 +37,7 @@
     After deploying, launch RusNet.Viewer.exe.
 
 .PARAMETER LauncherOnly
-    Only write C:\Apps\RusNet\run.bat, then exit: nothing is synced, built, stopped or installed.
+    Only write <Release folder>\RusNet\run.bat, then exit: nothing is synced, built, stopped or installed.
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File run.ps1
@@ -52,7 +53,14 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $repo        = $PSScriptRoot
-$deployRoot  = 'C:\Apps\RusNet'
+$pathsPs1 = $null
+for ($d = $repo; $d -and -not $pathsPs1; $d = Split-Path -Parent $d) {
+    $p = Join-Path $d 'mindattic-agent-standard\shared\paths.ps1'
+    if (Test-Path -LiteralPath $p) { $pathsPs1 = $p }
+}
+if (-not $pathsPs1) { throw 'mindattic-agent-standard\shared\paths.ps1 not found above this repo; it resolves the Release folder.' }
+. $pathsPs1
+$deployRoot  = Join-Path (Get-MindAtticRelease) 'RusNet'
 $sharedPy    = Join-Path $deployRoot 'rusnet'
 $winDir      = Join-Path $deployRoot 'Windows'
 $pyDir       = Join-Path $deployRoot 'Python'

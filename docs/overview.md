@@ -37,7 +37,7 @@ The JSON is the interchange format: **any RusNet viewer loads any RusNet JSON**.
 
 **Windows, easiest:** double-click **`run.bat`** (or run **`run.ps1`** directly). It asks
 first: **1) Deploy & Run** auto-installs any missing prerequisites (Python, the .NET SDK, the Edge
-WebView2 runtime) via `winget`, then rebuilds and deploys **both** desktop apps to `C:\Apps\RusNet`
+WebView2 runtime) via `winget`, then rebuilds and deploys **both** desktop apps to `<Release folder>\RusNet` (R:\Apps\RusNet here)
 (`run.ps1 -Force -Launch`) and opens the viewer; **2) Run** just opens the deployed viewer.
 The script itself never asks:
 
@@ -48,15 +48,15 @@ run.bat                         :: menu: 1) Deploy & Run  2) Run
 ```powershell
 .\run.ps1                       # fast no-op once nothing has changed
 .\run.ps1 -Force -Launch        # rebuild/reinstall from scratch, then open the app
-.\run.ps1 -LauncherOnly         # only rewrite C:\Apps\RusNet\run.bat
+.\run.ps1 -LauncherOnly         # only rewrite <Release folder>\RusNet\run.bat
 ```
 
 This writes:
 
-- `C:\Apps\RusNet\Windows\RusNet.Viewer.exe` — the .NET WebView2 desktop app.
-- `C:\Apps\RusNet\Python\` — a standalone venv with the `rusnet` package (desktop + interfaces
+- `<Release folder>\RusNet\Windows\RusNet.Viewer.exe` — the .NET WebView2 desktop app.
+- `<Release folder>\RusNet\Python\` — a standalone venv with the `rusnet` package (desktop + interfaces
   extras) installed, plus `rusnet.bat` (CLI) and `rusnet-desktop.bat` (pywebview viewer) launchers.
-- `C:\Apps\RusNet\rusnet\` — a vendored copy of the Python package, which is what lets the
+- `<Release folder>\RusNet\rusnet\` — a vendored copy of the Python package, which is what lets the
   deployed Windows app's **Scan** button find `python -m rusnet` with no setup.
 
 **macOS / Linux** (Python only — the .NET app and `run.ps1` are Windows-only): there's no

@@ -14,13 +14,13 @@ file (schema v1) and a self-contained interactive HTML report, with Python and .
 
 ## 2. The milestone: RusNet 1.0, on R: {#milestone}
 - **Milestone:** MS-79, "RusNet 1.0 on the shared run menu, deployed only from R:"
-- **Published means:** internal tool on `R:\MindAttic\Apps\RusNet\{Debug,Release}` via `run.ps1`; the Python
+- **Published means:** internal tool on `<Release folder>\RusNet\` (one flat Release deploy) via `run.ps1`; the Python
   core also runs straight from the checkout.
 - **The natural stopping point:** 1.0 already scans, classifies and reports. What is left is moving its custom
-  337-line `run.ps1` (C:\Apps\RusNet) onto the shared run menu and R:, and removing the C: copy. Then it is done.
+  337-line `run.ps1` (already deploying to the Release folder, MAT-T550) onto the shared run menu, and removing the old C: copy. Then it is done.
 
 ## 3. Done when (acceptance checks)
-1. exists — `R:\MindAttic\Apps\RusNet\Release` holds the viewer and its Python side, and `C:\Apps\RusNet` does
+1. exists — `<Release folder>\RusNet\` holds the viewer and its Python side, and `C:\Apps\RusNet` does
    not exist.
 2. signoff — the owner opens Run Release, clicks Scan, and the network report renders.
 

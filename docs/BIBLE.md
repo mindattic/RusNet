@@ -50,7 +50,7 @@ Inherits `MindAttic.HouseRules.md` by reference.
 
 ## 6. Verified state {#RN-§6}
 1.0.0 (2da6032): scan, JSON + HTML report, both desktop viewers with Scan; parser and classification fixes
-(ec6062c, 0da6305). Still deploys to `C:\Apps\RusNet` with its own 337-line `run.ps1`.
+(ec6062c, 0da6305). Deploys to `<Release folder>\RusNet\` (R:\Apps\RusNet here) with its own 337-line `run.ps1` (MAT-T550).
 
 ## 7. Active frontier {#RN-§7}
 `docs/RELEASE.md` — milestone MS-79 "RusNet 1.0 on R:".
