@@ -36,13 +36,14 @@ The JSON is the interchange format: **any RusNet viewer loads any RusNet JSON**.
 ## Install
 
 **Windows, easiest:** double-click **`run.bat`** (or run **`run.ps1`** directly). It asks
-first: **1) Deploy & Run** auto-installs any missing prerequisites (Python, the .NET SDK, the Edge
-WebView2 runtime) via `winget`, then rebuilds and deploys **both** desktop apps to `<Release folder>\RusNet` (R:\Apps\RusNet here)
-(`run.ps1 -Force -Launch`) and opens the viewer; **2) Run** just opens the deployed viewer.
-The script itself never asks:
+first: **1) Release** auto-installs any missing prerequisites (Python, the .NET SDK, the Edge
+WebView2 runtime) via `winget`, then builds and deploys **both** desktop apps to `<Release folder>\RusNet` (R:\Apps\RusNet here)
+(`run.ps1`, what `/release` does: each half rebuilds only when its sources changed) and opens nothing;
+**2) Run** just opens the deployed viewer (deploying first if nothing is deployed); **3) Quit** (or Q)
+leaves; **12** is Release, then Run (`run.ps1 -Launch`). The script itself never asks:
 
 ```bat
-run.bat                         :: menu: 1) Deploy & Run  2) Run
+run.bat                         :: menu: 1) Release  2) Run  3) Quit  (12 = Release, then Run)
 ```
 
 ```powershell

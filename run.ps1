@@ -16,9 +16,11 @@
                    interfaces extras), plus rusnet.bat / rusnet-desktop.bat launchers that
                    activate it and forward arguments. Independent of this repo once deployed.
       run.bat      regenerated on every run; a desktop shortcut can point at it. Double-clicked it
-                   opens a menu: 1) Deploy & Run reruns this script with -Force, then opens the
-                   viewer; 2) Run opens the deployed viewer without calling this script. This
-                   script itself never prompts, so agents and /release can run it unattended.
+                   opens a menu: 1) Release reruns this script (what /release does) and opens
+                   nothing; 2) Run opens the deployed viewer without calling this script
+                   (deploying first if nothing is deployed); 3) Quit (Q too); 12 = Release, then
+                   Run. This script itself never prompts, so agents and /release can run it
+                   unattended.
 
     Missing prerequisites (the .NET SDK, Python 3.9+, the Edge WebView2 runtime) are
     installed with winget, using the same silent posture and mid-process PATH refresh as
@@ -256,8 +258,9 @@ function Publish-Python {
     return (Test-Path (Join-Path $pyVenv 'Scripts\rusnet.exe'))
 }
 
-# The double-click launcher (MAT-T67). It asks first: 1) Deploy & Run reruns this script with -Force (so both halves
-# always rebuild) and then opens the viewer; 2) Run opens the deployed viewer without calling this script. Written on
+# The double-click launcher (MAT-T67, MAT-T564). It asks first: 1) Release reruns this script with no switches (each
+# half rebuilds only when its sources changed, what /release does) and opens nothing; 2) Run opens the deployed viewer
+# without calling this script (deploying first if nothing is deployed); 3) Quit (Q too); 12 = Release, then Run. Written on
 # every run (and alone with -LauncherOnly), but only when it changed: it is the batch file running this script, and cmd
 # reads it as it goes. CRLF, because cmd can miss a goto label in an LF-only batch file.
 function Write-Launcher {
@@ -269,23 +272,50 @@ set "DEPLOY_PS1=$repo\run.ps1"
 set "APP_EXE=%~dp0Windows\RusNet.Viewer.exe"
 echo.
 echo   RusNet
-echo     1^) Deploy ^& Run
-echo     2^) Run
+echo     1^) Release  Build Release and deploy it here (what /release does)
+echo     2^) Run      Start the deployed viewer
+echo     3^) Quit
+echo     12 = Release, then Run.
 echo.
-choice /c 12 /n /m "  Choose 1 or 2: "
-if errorlevel 2 goto run
-:deploy
+:menu
+set "PICK="
+set /p "PICK=  Choose: "
+if not defined PICK exit /b 0
+set "PICK=%PICK: =%"
+if not defined PICK exit /b 0
+if "%PICK%"=="1" goto release
+if "%PICK%"=="2" goto run
+if "%PICK%"=="12" goto releaserun
+if "%PICK%"=="21" goto releaserun
+if "%PICK%"=="3" exit /b 0
+if /i "%PICK%"=="q" exit /b 0
+echo   Pick 1, 2, 12 or 3.
+goto menu
+:release
+if not exist "%DEPLOY_PS1%" (
+    echo Source repo not found at "%DEPLOY_PS1%" - nothing to release.
+    pause
+    exit /b 1
+)
+powershell -NoProfile -ExecutionPolicy Bypass -File "%DEPLOY_PS1%"
+if errorlevel 1 (
+    echo Release failed.
+    pause
+    exit /b 1
+)
+exit /b 0
+:releaserun
 if exist "%DEPLOY_PS1%" (
-    powershell -NoProfile -ExecutionPolicy Bypass -File "%DEPLOY_PS1%" -Force
-    if errorlevel 1 echo Redeploy failed - launching whatever is already in this folder instead.
+    powershell -NoProfile -ExecutionPolicy Bypass -File "%DEPLOY_PS1%"
+    if errorlevel 1 echo Release failed - launching whatever is already in this folder instead.
 ) else (
-    echo Source repo not found at "%DEPLOY_PS1%" - launching existing build without redeploying.
+    echo Source repo not found at "%DEPLOY_PS1%" - launching existing build without deploying.
 )
 goto launch
 :run
 if not exist "%APP_EXE%" if exist "%DEPLOY_PS1%" (
     echo RusNet is not deployed yet - deploying it first.
-    goto deploy
+    goto releaserun
 )
 :launch
 if not exist "%APP_EXE%" (
