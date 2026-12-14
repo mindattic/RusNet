@@ -1,0 +1,303 @@
+/* The Inventory page's own layout. Styles only the page's rn-inv-* elements, never kit internals. */
+.rn-inv-scroll {
+  flex: 1;
+  overflow: auto;
+  padding: 16px 20px 32px;
+}
+.rn-inv-meta {
+  min-width: 0;
+  color: var(--ma-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rn-inv-search {
+  width: 240px;
+  flex: none;
+}
+
+.rn-inv-fold {
+  margin-bottom: 18px;
+}
+.rn-inv-fold__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 0;
+  background: none;
+  border: none;
+  color: var(--ma-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rn-inv-fold__head:focus-visible {
+  outline: 2px solid var(--ma-focus);
+  outline-offset: 2px;
+}
+.rn-inv-fold__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+.rn-inv-fold--section > .rn-inv-fold__head {
+  font-size: 15px;
+  font-weight: 700;
+  border-bottom: 1px solid var(--ma-chrome-border);
+  margin-bottom: 12px;
+}
+.rn-inv-fold--group {
+  margin-bottom: 12px;
+}
+.rn-inv-fold--group > .rn-inv-fold__head {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.rn-inv-fold--sub {
+  margin: 14px 0 0;
+}
+.rn-inv-fold--sub > .rn-inv-fold__head {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ma-muted);
+}
+.rn-inv-fold__chev {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  transition: transform 0.15s ease;
+}
+.rn-inv-fold.is-collapsed > .rn-inv-fold__head .rn-inv-fold__chev {
+  transform: rotate(-90deg);
+}
+
+.rn-inv-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+.rn-inv-stat__value {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--ma-text);
+}
+.rn-inv-stat__caption {
+  font-size: 12px;
+  color: var(--ma-muted);
+}
+
+.rn-inv-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 12px;
+}
+.rn-inv-chart-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.rn-inv-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+  min-width: 0;
+  max-height: 160px;
+  overflow: auto;
+  font-size: 12px;
+}
+.rn-inv-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+.rn-inv-legend li.is-clickable {
+  cursor: pointer;
+}
+.rn-inv-legend li.is-clickable:hover {
+  background: var(--ma-hover);
+}
+.rn-inv-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
+}
+.rn-inv-legend__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rn-inv-legend__n,
+.rn-inv-bar__n,
+.rn-inv-count {
+  color: var(--ma-muted);
+  font-variant-numeric: tabular-nums;
+}
+.rn-inv-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+}
+.rn-inv-bar {
+  display: grid;
+  grid-template-columns: 130px 1fr 32px;
+  align-items: center;
+  gap: 8px;
+}
+.rn-inv-bar__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rn-inv-bar__track {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--ma-hover);
+  overflow: hidden;
+}
+.rn-inv-bar__fill {
+  height: 100%;
+  border-radius: 4px;
+  background: var(--ma-accent);
+}
+.rn-inv-muted {
+  color: var(--ma-muted);
+}
+
+.rn-inv-map-wrap {
+  border: 1px solid var(--ma-chrome-border);
+  border-radius: 8px;
+  background: var(--ma-surface);
+}
+.rn-inv-map {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.rn-inv-node {
+  cursor: pointer;
+}
+.rn-inv-node__label {
+  font-size: 14px;
+}
+.rn-inv-node:hover circle {
+  stroke: var(--ma-text);
+  stroke-width: 2;
+}
+
+.rn-inv-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+.rn-inv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+.rn-inv-host {
+  cursor: pointer;
+}
+.rn-inv-host:hover {
+  border-color: var(--ma-accent);
+}
+.rn-inv-host:focus-visible {
+  outline: 2px solid var(--ma-focus);
+}
+.rn-inv-host__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid;
+  border-radius: 8px;
+  font-size: 15px;
+}
+.rn-inv-up {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ma-good);
+}
+.rn-inv-up.is-down {
+  background: var(--ma-bad);
+}
+.rn-inv-row {
+  font-size: 12px;
+  color: var(--ma-muted);
+  margin: 2px 0;
+}
+.rn-inv-row b {
+  color: var(--ma-text);
+  font-weight: 600;
+}
+.rn-inv-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.rn-inv-kv {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 0;
+  font-size: 13px;
+}
+.rn-inv-kv__row {
+  display: contents;
+}
+.rn-inv-kv dt {
+  color: var(--ma-muted);
+}
+.rn-inv-kv dd {
+  margin: 0;
+  word-break: break-word;
+}
+.rn-inv-ports {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.rn-inv-ports th,
+.rn-inv-ports td {
+  text-align: left;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--ma-chrome-border);
+}
+.rn-inv-ports th {
+  color: var(--ma-muted);
+  font-weight: 600;
+}
+
+.rn-inv-drop {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--ma-backdrop);
+  pointer-events: none;
+  z-index: 10;
+}
+.rn-inv-drop__box {
+  padding: 28px 40px;
+  border: 2px dashed var(--ma-accent);
+  border-radius: 12px;
+  background: var(--ma-surface);
+  color: var(--ma-text);
+  font-size: 15px;
+}

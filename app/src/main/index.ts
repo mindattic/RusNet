@@ -103,26 +103,102 @@ function patchStatus(change: Partial<Status>): void {
   }));
 }
 
-interface RawPort {
-  number: number;
-  service?: string;
-  banner?: string;
+type Report = NonNullable<StateOf<Contract, "report.current">>;
+type ReportHost = Report["hosts"][number];
+
+function text(value: unknown): string | undefined {
+  return typeof value === "string" && value !== "" ? value : undefined;
 }
-interface RawHost {
-  ip: string;
-  mac?: string;
-  vendor?: string;
-  hostname?: string;
-  sources?: string[];
-  is_up?: boolean;
-  is_self?: boolean;
-  is_gateway?: boolean;
-  device_type?: string;
-  ports?: RawPort[];
+function finite(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
-interface RawScan {
-  hosts?: RawHost[];
+function flag(value: unknown): boolean | undefined {
+  return typeof value === "boolean" ? value : undefined;
 }
+function texts(value: unknown): string[] | undefined {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : undefined;
+}
+function record(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+/** A scalar as text; objects and missing values give undefined. */
+function scalar(value: unknown): string | undefined {
+  return typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? String(value) : undefined;
+}
+function records(value: unknown): Record<string, unknown>[] {
+  return Array.isArray(value) ? value.map(record) : [];
+}
+
+function normaliseHost(raw: Record<string, unknown>): ReportHost {
+  const details: Record<string, string[]> = {};
+  for (const [key, value] of Object.entries(record(raw.details))) {
+    const list = (Array.isArray(value) ? value.map(scalar) : [scalar(value)]).filter((v): v is string => v !== undefined);
+    if (list.length) details[key] = list;
+  }
+  return {
+    ip: String(raw.ip),
+    mac: text(raw.mac),
+    vendor: text(raw.vendor),
+    hostname: text(raw.hostname),
+    sources: texts(raw.sources),
+    is_up: flag(raw.is_up),
+    is_self: flag(raw.is_self),
+    is_gateway: flag(raw.is_gateway),
+    rtt_ms: finite(raw.rtt_ms),
+    ttl: finite(raw.ttl),
+    os_guess: text(raw.os_guess),
+    device_type: text(raw.device_type),
+    model: text(raw.model),
+    ports: records(raw.ports)
+      .filter((p) => finite(p.number) !== undefined)
+      .map((p) => ({ number: Number(p.number), service: text(p.service), banner: text(p.banner) })),
+    details: Object.keys(details).length ? details : undefined,
+  };
+}
+
+/** Any schema-v1 RusNet report (docs/SCHEMA.md) in the contract's shape; only `hosts` is required. */
+function normaliseReport(parsed: unknown): Report {
+  const raw = record(parsed);
+  if (!Array.isArray(raw.hosts)) throw new Error("Not a RusNet report: it has no hosts list.");
+  const stats: Record<string, number> = {};
+  for (const [key, value] of Object.entries(record(raw.stats))) {
+    const n = finite(value);
+    if (n !== undefined) stats[key] = n;
+  }
+  return {
+    tool: text(raw.tool),
+    version: text(raw.version),
+    scanner_host: text(raw.scanner_host),
+    started_at: text(raw.started_at),
+    finished_at: text(raw.finished_at),
+    networks: texts(raw.networks),
+    stats,
+    interfaces: records(raw.interfaces).map((i) => ({
+      name: text(i.name),
+      ip: text(i.ip),
+      mac: text(i.mac),
+      netmask: text(i.netmask),
+      cidr: text(i.cidr),
+      gateway: text(i.gateway),
+      dns: texts(i.dns),
+      dhcp: scalar(i.dhcp),
+    })),
+    hosts: records(raw.hosts)
+      .filter((h) => typeof h.ip === "string" && h.ip !== "")
+      .map(normaliseHost),
+  };
+}
+
+host.setState("report.current", undefined satisfies Report | undefined);
+
+host.mapMethod<ParamsOf<Contract, "report.load">, ResultOf<Contract, "report.load">>(
+  "report.load",
+  async ({ path, text: json }) => {
+    const source = path ? await readFile(path, "utf8") : json;
+    if (source === undefined) throw new Error("report.load needs a path or text.");
+    return { report: normaliseReport(JSON.parse(source.replace(/^\uFEFF/, ""))) };
+  },
+);
 
 host.mapMethod<Record<string, never>, ResultOf<Contract, "network.scan">>(
   "network.scan",
@@ -136,8 +212,8 @@ host.mapMethod<Record<string, never>, ResultOf<Contract, "network.scan">>(
         windowsHide: true,
         cwd: RUSNET_DIR,
       });
-      const raw = JSON.parse(await readFile(`${basename}.json`, "utf8")) as RawScan;
-      const devices: Device[] = (raw.hosts ?? []).map((h) => ({
+      const report = normaliseReport(JSON.parse(await readFile(`${basename}.json`, "utf8")));
+      const devices: Device[] = report.hosts.map((h) => ({
         ip: h.ip,
         mac: h.mac ?? "",
         vendor: h.vendor ?? "",
@@ -150,6 +226,7 @@ host.mapMethod<Record<string, never>, ResultOf<Contract, "network.scan">>(
         ports: (h.ports ?? []).map((p) => ({ number: p.number, service: p.service ?? "", banner: p.banner })),
       }));
       host.setState("network.devices", devices);
+      host.setState("report.current", report);
       patchStatus({ scanning: false, lastScanAt: new Date().toISOString(), error: undefined });
       return { deviceCount: devices.length };
     } catch (error) {

@@ -65,7 +65,7 @@ export function NetworkPage() {
   }, []);
 
   return (
-    <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column" }}>
+    <div style={{ position: "relative", height: "100%", display: "flex", flexDirection: "column" }}>
       <div
         style={{
           display: "flex",

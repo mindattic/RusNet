@@ -34,6 +34,59 @@ const ListenSample = t.object({
   ioBytesPerSec: t.number(),
 });
 
+// A RusNet report, schema v1 (docs/SCHEMA.md), keys as the schema spells them. Main normalises whatever it reads:
+// empty strings and nulls become absent, and a details value that is one string becomes a one-item list.
+const ReportPort = t.object({
+  number: t.integer(),
+  service: t.optional(t.string()),
+  banner: t.optional(t.string()),
+});
+
+const ReportHost = t
+  .object({
+    ip: t.string(),
+    mac: t.optional(t.string()),
+    vendor: t.optional(t.string()),
+    hostname: t.optional(t.string()),
+    sources: t.optional(t.array(t.string())),
+    is_up: t.optional(t.boolean()),
+    is_self: t.optional(t.boolean()),
+    is_gateway: t.optional(t.boolean()),
+    rtt_ms: t.optional(t.number()),
+    ttl: t.optional(t.number()),
+    os_guess: t.optional(t.string()),
+    device_type: t.optional(t.string()),
+    model: t.optional(t.string()),
+    ports: t.optional(t.array(ReportPort)),
+    details: t.optional(t.record(t.array(t.string()))),
+  })
+  .named("ReportHost");
+
+const ReportInterface = t.object({
+  name: t.optional(t.string()),
+  ip: t.optional(t.string()),
+  mac: t.optional(t.string()),
+  netmask: t.optional(t.string()),
+  cidr: t.optional(t.string()),
+  gateway: t.optional(t.string()),
+  dns: t.optional(t.array(t.string())),
+  dhcp: t.optional(t.string()),
+});
+
+const Report = t
+  .object({
+    tool: t.optional(t.string()),
+    version: t.optional(t.string()),
+    scanner_host: t.optional(t.string()),
+    started_at: t.optional(t.string()),
+    finished_at: t.optional(t.string()),
+    networks: t.optional(t.array(t.string())),
+    stats: t.optional(t.record(t.number())),
+    interfaces: t.optional(t.array(ReportInterface)),
+    hosts: t.array(ReportHost),
+  })
+  .named("Report");
+
 const GRAPH_SETTINGS_SHAPE = {
   magnetism: t.number().describe("Repulsion strength between nodes."),
   spring: t.number().describe("How hard a discovery edge pulls its two ends to rest length."),
@@ -66,6 +119,14 @@ export default defineContract({
       result: t.object({ deviceCount: t.integer() }),
       description: "Re-runs a real RusNet scan (python -m rusnet scan) of this machine's network and replaces network.devices.",
     },
+    "report.load": {
+      params: t.object({
+        path: t.optional(t.string().describe("A RusNet JSON file on disk.")),
+        text: t.optional(t.string().describe("RusNet JSON text, when there is no path (a file dropped from a browser).")),
+      }),
+      result: t.object({ report: Report }),
+      description: "Reads and normalises any schema-v1 RusNet report, from a path or from text, and returns it; it does not replace report.current.",
+    },
     "network.refreshConnections": {
       params: t.object({}),
       result: t.object({ count: t.integer() }),
@@ -91,6 +152,7 @@ export default defineContract({
       elevated: t.boolean().describe("Whether this process is running with administrator rights."),
     }),
     "network.devices": t.array(Device),
+    "report.current": t.optional(Report).describe("The latest network.scan's whole schema-v1 report."),
     "network.connections": t.array(Connection),
     "network.listening": t.optional(
       t.object({
