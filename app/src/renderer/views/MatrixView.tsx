@@ -42,8 +42,8 @@ export function MatrixView() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: `${ROW_LABEL_W}px repeat(${cols.length}, ${CELL}px)`,
-            gridTemplateRows: `${COL_LABEL_H}px repeat(${rows.length}, ${CELL}px)`,
+            gridTemplateColumns: `${String(ROW_LABEL_W)}px repeat(${String(cols.length)}, ${String(CELL)}px)`,
+            gridTemplateRows: `${String(COL_LABEL_H)}px repeat(${String(rows.length)}, ${String(CELL)}px)`,
             width: "max-content",
             fontFamily: "'IBM Plex Mono', monospace",
             fontSize: 11,
@@ -110,8 +110,10 @@ export function MatrixView() {
                 return (
                   <div
                     key={c.id}
-                    onClick={() => edge && setSelected(edge)}
-                    title={edge ? `${r.label} → ${c.label}: ${edge.weight} connection(s)` : undefined}
+                    onClick={() => {
+                      if (edge) setSelected(edge);
+                    }}
+                    title={edge ? `${r.label} → ${c.label}: ${String(edge.weight)} connection(s)` : undefined}
                     style={{
                       gridRow: ri + 2,
                       gridColumn: ci + 2,

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { host } from "../host";
 import { CATEGORY_COLOR, DEEPSEA, buildFlowGraph, type FlowBox, type FlowEdge } from "../graph-shared";
 
@@ -22,14 +22,15 @@ export function SankeyView() {
   const [size, setSize] = useState({ w: 900, h: 600 });
   const [selected, setSelected] = useState<FlowEdge | null>(null);
 
-  useMemo(() => {
+  useEffect(() => {
     const ro = new ResizeObserver((entries) => {
       const r = entries[0]?.contentRect;
       if (r) setSize({ w: r.width, h: r.height });
     });
     if (containerRef.current) ro.observe(containerRef.current);
-    return () => ro.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- observes the one fixed container element
+    return () => {
+      ro.disconnect();
+    };
   }, []);
 
   const { leftPlaced, rightPlaced, ribbons } = useMemo(() => {
@@ -68,16 +69,17 @@ export function SankeyView() {
 
     const ribbons = kept
       .sort((a, b) => a.fromId.localeCompare(b.fromId) || a.toId.localeCompare(b.toId))
-      .map((e) => {
-        const lp = leftById.get(e.fromId)!;
-        const rp = rightById.get(e.toId)!;
+      .flatMap((e) => {
+        const lp = leftById.get(e.fromId);
+        const rp = rightById.get(e.toId);
+        if (!lp || !rp) return [];
         const lh = Math.max(1, (e.weight / lp.box.count) * (lp.y1 - lp.y0));
         const rh = Math.max(1, (e.weight / rp.box.count) * (rp.y1 - rp.y0));
-        const ly0 = leftCursor.get(e.fromId)!;
-        const ry0 = rightCursor.get(e.toId)!;
+        const ly0 = leftCursor.get(e.fromId) ?? lp.y0;
+        const ry0 = rightCursor.get(e.toId) ?? rp.y0;
         leftCursor.set(e.fromId, ly0 + lh);
         rightCursor.set(e.toId, ry0 + rh);
-        return { edge: e, ly0, ly1: ly0 + lh, ry0, ry1: ry0 + rh };
+        return [{ edge: e, ly0, ly1: ly0 + lh, ry0, ry1: ry0 + rh }];
       });
 
     return { leftPlaced, rightPlaced, ribbons };
@@ -102,7 +104,7 @@ export function SankeyView() {
             const x2 = rightX;
             const cx = (x1 + x2) / 2;
             const isSelected = selected?.id === edge.id;
-            const d = `M ${x1} ${ly0} C ${cx} ${ly0}, ${cx} ${ry0}, ${x2} ${ry0} L ${x2} ${ry1} C ${cx} ${ry1}, ${cx} ${ly1}, ${x1} ${ly1} Z`;
+            const d = `M ${String(x1)} ${String(ly0)} C ${String(cx)} ${String(ly0)}, ${String(cx)} ${String(ry0)}, ${String(x2)} ${String(ry0)} L ${String(x2)} ${String(ry1)} C ${String(cx)} ${String(ry1)}, ${String(cx)} ${String(ly1)}, ${String(x1)} ${String(ly1)} Z`;
             return (
               <path
                 key={edge.id}
@@ -111,7 +113,9 @@ export function SankeyView() {
                 opacity={isSelected ? 0.75 : 0.35}
                 stroke={isSelected ? "#ffffff" : "none"}
                 style={{ cursor: "pointer" }}
-                onClick={() => setSelected(edge)}
+                onClick={() => {
+                  setSelected(edge);
+                }}
               />
             );
           })}

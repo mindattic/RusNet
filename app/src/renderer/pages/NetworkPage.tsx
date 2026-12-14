@@ -55,8 +55,12 @@ export function NetworkPage() {
   }, [status]);
 
   useEffect(() => {
-    const timer = setInterval(() => void refreshConnections.call({}), 4000);
-    return () => clearInterval(timer);
+    const timer = setInterval(() => {
+      void refreshConnections.call({});
+    }, 4000);
+    return () => {
+      clearInterval(timer);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- interval re-reads via closure, doesn't need to reset
   }, []);
 
@@ -84,7 +88,9 @@ export function NetworkPage() {
           Refresh connections
         </Button>
         <div style={{ position: "relative" }}>
-          <Button onClick={() => setSettingsOpen((v) => !v)}>Tune ⚙</Button>
+          <Button onClick={() => {
+            setSettingsOpen((v) => !v);
+          }}>Tune ⚙</Button>
           {settingsOpen ? (
             <div
               style={{
@@ -154,7 +160,7 @@ export function NetworkPage() {
                 Reset to defaults
               </button>
               <div style={{ fontSize: 10, color: DEEPSEA.inkDim, lineHeight: 1.5 }}>
-                Saved to disk in this app's user-data folder — remembered next launch.
+                Saved to disk in this app&apos;s user-data folder — remembered next launch.
               </div>
             </div>
           ) : null}
@@ -173,7 +179,9 @@ export function NetworkPage() {
           <button
             key={v.id}
             type="button"
-            onClick={() => setView(v.id)}
+            onClick={() => {
+              setView(v.id);
+            }}
             style={{
               padding: "5px 14px",
               borderRadius: 999,

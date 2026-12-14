@@ -71,7 +71,9 @@ host.setState("network.devices", [] satisfies Device[]);
 host.setState("network.connections", [] satisfies Connection[]);
 host.setState("network.listening", undefined satisfies Listening | undefined);
 host.setState("settings.current", SETTINGS_DEFAULTS);
-void loadSettings().then((settings) => host.setState("settings.current", settings));
+void loadSettings().then((settings) => {
+  host.setState("settings.current", settings);
+});
 
 host.mapMethod<ParamsOf<Contract, "settings.set">, ResultOf<Contract, "settings.set">>(
   "settings.set",
@@ -83,7 +85,7 @@ host.mapMethod<ParamsOf<Contract, "settings.set">, ResultOf<Contract, "settings.
   },
 );
 
-host.mapMethod<ParamsOf<Contract, "settings.reset">, ResultOf<Contract, "settings.reset">>(
+host.mapMethod<Record<string, never>, ResultOf<Contract, "settings.reset">>(
   "settings.reset",
   async () => {
     host.setState("settings.current", SETTINGS_DEFAULTS);
@@ -122,11 +124,11 @@ interface RawScan {
   hosts?: RawHost[];
 }
 
-host.mapMethod<ParamsOf<Contract, "network.scan">, ResultOf<Contract, "network.scan">>(
+host.mapMethod<Record<string, never>, ResultOf<Contract, "network.scan">>(
   "network.scan",
   async () => {
     patchStatus({ scanning: true, error: undefined });
-    const basename = join(tmpdir(), `rusnet-scan-${Date.now()}`);
+    const basename = join(tmpdir(), `rusnet-scan-${String(Date.now())}`);
     try {
       // Reuses RusNet's own CLI and schema v1 (docs/SCHEMA.md) for device identity instead of re-scanning ourselves.
       await execFileAsync(PYTHON, ["-m", "rusnet", "scan", "-o", basename], {
@@ -178,7 +180,7 @@ $rows = @(Get-NetTCPConnection -State Established | ForEach-Object {
 $rows | ConvertTo-Json -Compress
 `;
 
-host.mapMethod<ParamsOf<Contract, "network.refreshConnections">, ResultOf<Contract, "network.refreshConnections">>(
+host.mapMethod<Record<string, never>, ResultOf<Contract, "network.refreshConnections">>(
   "network.refreshConnections",
   async () => {
     try {
@@ -189,8 +191,10 @@ host.mapMethod<ParamsOf<Contract, "network.refreshConnections">, ResultOf<Contra
       );
       const text = stdout.trim();
       const parsed: unknown = text ? JSON.parse(text) : [];
-      const rows = (Array.isArray(parsed) ? parsed : [parsed]) as Connection[];
-      const connections = rows.filter((row) => row && typeof row.id === "string" && row.processName);
+      const rows = (Array.isArray(parsed) ? parsed : [parsed]) as (Connection | null)[];
+      const connections = rows.filter(
+        (row): row is Connection => row !== null && typeof row.id === "string" && Boolean(row.processName),
+      );
       host.setState("network.connections", connections);
       patchStatus({ lastConnectionsAt: new Date().toISOString(), error: undefined });
       return { count: connections.length };
@@ -223,7 +227,7 @@ host.mapMethod<ParamsOf<Contract, "network.startListening">, ResultOf<Contract, 
       try {
         const script = `
 $ErrorActionPreference = 'SilentlyContinue'
-$inst = (Get-Counter '\\Process(*)\\ID Process').CounterSamples | Where-Object { $_.CookedValue -eq ${target.pid} } | Select-Object -First 1
+$inst = (Get-Counter '\\Process(*)\\ID Process').CounterSamples | Where-Object { $_.CookedValue -eq ${String(target.pid)} } | Select-Object -First 1
 if ($inst) {
   $v = (Get-Counter "\\Process($($inst.InstanceName))\\IO Data Bytes/sec").CounterSamples[0].CookedValue
   Write-Output $v
@@ -238,7 +242,7 @@ if ($inst) {
         );
         const value = Number.parseFloat(stdout.trim()) || 0;
         host.updateState<Listening | undefined>("network.listening", (current) => {
-          if (!current || current.connectionId !== connectionId) return current as Listening;
+          if (current?.connectionId !== connectionId) return current;
           const samples = [...current.samples, { at: new Date().toISOString(), ioBytesPerSec: value }].slice(-30);
           return { ...current, samples };
         });
@@ -248,12 +252,14 @@ if ($inst) {
     };
 
     void sampleOnce();
-    listenTimer = setInterval(() => void sampleOnce(), 1000);
+    listenTimer = setInterval(() => {
+      void sampleOnce();
+    }, 1000);
     return { ok: true };
   },
 );
 
-host.mapMethod<ParamsOf<Contract, "network.stopListening">, ResultOf<Contract, "network.stopListening">>(
+host.mapMethod<Record<string, never>, ResultOf<Contract, "network.stopListening">>(
   "network.stopListening",
   () => {
     stopListeningInternal();

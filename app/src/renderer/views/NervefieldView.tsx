@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { host } from "../host";
 import {
   CATEGORY_COLOR,
@@ -53,7 +53,9 @@ export function NervefieldView() {
 
   const settings = host.useHostState("settings.current", SETTINGS_DEFAULTS);
   const settingsRef = useRef(settings);
-  settingsRef.current = settings;
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const nodesRef = useRef<Map<string, GraphNode>>(new Map());
@@ -62,6 +64,7 @@ export function NervefieldView() {
   const [selectedNode, setSelectedNode] = useState<GraphNode | null>(null);
   const [selectedEdge, setSelectedEdge] = useState<GraphEdge | null>(null);
   const [hoverId, setHoverId] = useState<string | null>(null);
+  const [draggingNode, setDraggingNode] = useState(false);
 
   const panRef = useRef({ x: 0, y: 0 });
   const allPinnedRef = useRef(false);
@@ -79,11 +82,13 @@ export function NervefieldView() {
       setPinned(allPinnedRef.current);
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+    };
   }, []);
 
   // rebuild the graph model whenever real data changes, keeping existing node positions
-  useMemo(() => {
+  useEffect(() => {
     const existing = nodesRef.current;
     const next = new Map<string, GraphNode>();
     // Brand-new nodes land on a golden-angle spiral, not stacked in one tiny cluster — crammed-together
@@ -104,7 +109,7 @@ export function NervefieldView() {
     };
 
     const selfDevice = devices.find((d) => d.isSelf);
-    place("self", selfDevice?.hostname || "This machine", "self", 24);
+    place("self", (selfDevice?.hostname ?? "") || "This machine", "self", 24);
 
     for (const d of devices) {
       if (d.isSelf) continue;
@@ -176,7 +181,6 @@ export function NervefieldView() {
     // dim lines that still show the connection exists. The threshold is one of the tunable dials.
     const traffic = edges.filter((e) => e.kind === "traffic").sort((a, b) => b.connections.length - a.connections.length);
     prominentRef.current = new Set(traffic.slice(0, settings.maxAnimatedTraffic).map((e) => e.id));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- rebuild only when the real data arrays change
   }, [devices, connections, settings.maxAnimatedTraffic]);
 
   useEffect(() => {
@@ -506,6 +510,7 @@ export function NervefieldView() {
       const { node } = hitTest(ev.clientX, ev.clientY);
       if (node && node.kind !== "process") {
         dragRef.current = { kind: "node", node, moved: false, startClientX: ev.clientX, startClientY: ev.clientY };
+        setDraggingNode(true);
       } else {
         dragRef.current = {
           kind: "pan",
@@ -548,6 +553,7 @@ export function NervefieldView() {
     (ev: React.PointerEvent<HTMLCanvasElement>) => {
       const drag = dragRef.current;
       dragRef.current = null;
+      setDraggingNode(false);
       if (!drag) return;
       if (!drag.moved) {
         if (drag.kind === "node") {
@@ -567,7 +573,7 @@ export function NervefieldView() {
   const onCanvasDoubleClick = useCallback(
     (ev: React.MouseEvent<HTMLCanvasElement>) => {
       const { node } = hitTest(ev.clientX, ev.clientY);
-      if (node && node.pinned) node.pinned = false;
+      if (node?.pinned) node.pinned = false;
     },
     [hitTest],
   );
@@ -585,6 +591,7 @@ export function NervefieldView() {
   }, [selectedEdge, stopListening]);
 
   const panelOpen = !!selectedNode || !!selectedEdge;
+  const lastSample = listening?.samples.at(-1);
 
   return (
     <div style={{ position: "relative", flex: 1, overflow: "hidden" }}>
@@ -600,7 +607,7 @@ export function NervefieldView() {
           inset: 0,
           width: "100%",
           height: "100%",
-          cursor: dragRef.current?.kind === "node" ? "grabbing" : hoverId ? "pointer" : "grab",
+          cursor: draggingNode ? "grabbing" : hoverId ? "pointer" : "grab",
           touchAction: "none",
         }}
       />
@@ -686,7 +693,7 @@ export function NervefieldView() {
                 <div>MAC: {selectedNode.device.mac || "—"}</div>
                 <div>Vendor: {selectedNode.device.vendor || "—"}</div>
                 <div>Sources: {selectedNode.device.sources.join(", ") || "—"}</div>
-                <div>Ports: {selectedNode.device.ports.map((p) => `${p.number}/${p.service}`).join(", ") || "none seen"}</div>
+                <div>Ports: {selectedNode.device.ports.map((p) => `${String(p.number)}/${p.service}`).join(", ") || "none seen"}</div>
               </dl>
             ) : selectedNode.process ? (
               <div style={{ fontSize: 13, lineHeight: 1.8 }}>
@@ -729,7 +736,7 @@ export function NervefieldView() {
                         listening.samples.map((s, i) => (
                           <div
                             key={i}
-                            title={`${Math.round(s.ioBytesPerSec)} B/s`}
+                            title={`${String(Math.round(s.ioBytesPerSec))} B/s`}
                             style={{
                               width: 6,
                               background: CATEGORY_COLOR[selectedEdge.cat],
@@ -740,9 +747,9 @@ export function NervefieldView() {
                         ))
                       )}
                     </div>
-                    {listening.samples.at(-1) ? (
+                    {lastSample ? (
                       <div style={{ marginTop: 6, fontSize: 12, color: DEEPSEA.ink }}>
-                        {Math.round(listening.samples.at(-1)!.ioBytesPerSec).toLocaleString()} B/s
+                        {Math.round(lastSample.ioBytesPerSec).toLocaleString()} B/s
                       </div>
                     ) : null}
                   </div>

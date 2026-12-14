@@ -111,14 +111,16 @@ export function FlowView() {
             return (
               <path
                 key={c.id}
-                d={`M ${from.x} ${from.y} C ${cx} ${from.y}, ${cx} ${to.y}, ${to.x} ${to.y}`}
+                d={`M ${String(from.x)} ${String(from.y)} C ${String(cx)} ${String(from.y)}, ${String(cx)} ${String(to.y)}, ${String(to.x)} ${String(to.y)}`}
                 fill="none"
                 stroke={color}
                 strokeWidth={isSelected ? width + 1.5 : width}
                 strokeOpacity={isSelected ? 0.95 : 0.45}
                 strokeDasharray="4 10"
-                style={{ animation: `flowdash ${Math.max(0.6, 3 / Math.sqrt(c.weight))}s linear infinite`, pointerEvents: "stroke", cursor: "pointer" }}
-                onClick={() => setSelected(c)}
+                style={{ animation: `flowdash ${String(Math.max(0.6, 3 / Math.sqrt(c.weight)))}s linear infinite`, pointerEvents: "stroke", cursor: "pointer" }}
+                onClick={() => {
+                  setSelected(c);
+                }}
               />
             );
           })}

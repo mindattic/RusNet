@@ -88,7 +88,7 @@ export function quadPoint(ax: number, ay: number, bx: number, by: number, bend: 
 export function groupByProcess(connections: Connection[]): Map<string, Connection[]> {
   const groups = new Map<string, Connection[]>();
   for (const c of connections) {
-    const key = `${c.pid}:${c.processName}`;
+    const key = `${String(c.pid)}:${c.processName}`;
     const list = groups.get(key) ?? [];
     list.push(c);
     groups.set(key, list);
@@ -131,16 +131,18 @@ export function buildFlowGraph(devices: Device[], connections: Connection[]) {
       byDest.set(destId, list);
     }
     for (const [destId, list] of byDest) {
-      if (!destinationMap.has(destId)) {
+      let destination = destinationMap.get(destId);
+      if (!destination) {
         const device = destId === "d:internet" ? null : byIp.get(destId.slice(2));
-        destinationMap.set(destId, {
+        destination = {
           id: destId,
-          label: destId === "d:internet" ? "the internet" : device?.hostname || device?.ip || destId,
+          label: destId === "d:internet" ? "the internet" : device ? device.hostname || device.ip || destId : destId,
           count: 0,
           cat: portCategory(list[0]?.remotePort),
-        });
+        };
+        destinationMap.set(destId, destination);
       }
-      destinationMap.get(destId)!.count += list.length;
+      destination.count += list.length;
       edges.push({ id: `${key}->${destId}`, fromId: `p:${key}`, toId: destId, cat: portCategory(list[0]?.remotePort), weight: list.length });
     }
   }
