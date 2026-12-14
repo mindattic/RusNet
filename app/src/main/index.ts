@@ -350,4 +350,5 @@ void createApp({
   protocol: "rusnet",
   logName: "RusNet",
   bridgeEndpoint: host.endpoint(),
+  menus: {},
 });
