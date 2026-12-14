@@ -21,9 +21,8 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
-desktop = ["pywebview>=5.0"]
 interfaces = ["psutil>=5.9"]
-all = ["pywebview>=5.0", "psutil>=5.9"]
+all = ["psutil>=5.9"]
 
 [project.scripts]
 rusnet = "rusnet.cli:main"

@@ -1,7 +1,7 @@
 # RusNet report format (schema v1)
 
 Every RusNet scan is written to a single JSON document. This is the standardized interchange format:
-any RusNet viewer (the self-contained HTML report, the Python desktop app, the .NET WebView2 app)
+any RusNet viewer (the RusNet app, the self-contained HTML report)
 loads any file in this shape and renders the full interactive report from it. Hand-written or
 third-party JSON renders too, as long as it matches the shape below.
 

@@ -41,17 +41,51 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
-# The override block (see deploy-lib.ps1's header for each key). RusNet is two halves: the WPF viewer
-# (dotnet\RusNet.Viewer) and the Python scanner its Scan button runs. Release puts both in <Release folder>\RusNet:
-#   RusNet.Viewer.exe  the viewer, single-file
-#   rusnet\            a copy of this repo's Python package; the viewer's FindRepoRoot finds it beside the exe
-#   Python\            a venv with rusnet installed (desktop + interfaces extras) and rusnet.bat /
-#                      rusnet-desktop.bat launchers; built in place, so a redeploy keeps it (Keep) and only
-#                      reinstalls it when the Python sources changed
-# Run Debug builds the viewer from bin, where FindRepoRoot finds this repo's own rusnet\.
+# The override block (see deploy-lib.ps1's header for each key). RusNet is one app over a Python scanner. Release puts
+# both in <Release folder>\RusNet:
+#   RusNet.Electron.exe  the RusNet app (app\, the MindAttic Electron kit) and Electron's runtime files beside it
+#   rusnet\              a copy of this repo's Python package; the app runs `python -m rusnet` from the exe's folder
+#   Python\              a venv with rusnet installed (interfaces extra), whose python the app prefers, and the
+#                        rusnet.bat CLI launcher; built in place, so a redeploy keeps it (Keep) and only reinstalls it
+#                        when the Python sources changed
+# The app is rebuilt only when app\ changed: npm ci when package.json, the lockfile or kit\ is newer than
+# node_modules, then the kit's release when anything in app\ is newer than its output (artifacts\Release).
+# Run Debug isn't on the menu for this kind; `npm run dev` in app\ runs the app against this checkout's rusnet\.
 $Override = @{
-    Plan      = @{ Kind = 'dotnet'; Projects = @("$PSScriptRoot\dotnet\RusNet.Viewer\RusNet.Viewer.csproj") }
-    Exe       = 'RusNet.Viewer.exe'
+    Plan      = @{
+        Kind  = 'outscript'
+        Param = 'Out'
+        Script = {
+            param([string]$Out)
+            $ErrorActionPreference = 'Continue'   # npm and vite write progress to stderr; exit codes decide
+            $app = "$PSScriptRoot\app"
+            $release = "$PSScriptRoot\artifacts\Release\RusNet.Electron"
+            $newest = { param($items) ($items | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1).LastWriteTimeUtc }
+            $deps = @(Get-Item "$app\package.json", "$app\package-lock.json") + @(Get-ChildItem "$app\kit" -File)
+            $installed = "$app\node_modules\.package-lock.json"
+            Push-Location $app
+            try {
+                if (-not (Test-Path $installed) -or (Get-Item $installed).LastWriteTimeUtc -lt (& $newest $deps)) {
+                    Write-Host '  npm ci (app)' -ForegroundColor Cyan
+                    npm ci | Out-Host
+                    if ($LASTEXITCODE) { throw "npm ci failed ($LASTEXITCODE)" }
+                }
+                $sources = @(Get-ChildItem $app -Recurse -File | Where-Object { $_.FullName -notmatch '\\(node_modules|dist|artifacts)\\' })
+                $exe = Join-Path $release 'RusNet.Electron.exe'
+                if ((Test-Path $exe) -and (Get-Item $exe).LastWriteTimeUtc -ge (& $newest $sources)) {
+                    Write-Host "  RusNet app up to date: $release" -ForegroundColor DarkGray
+                } else {
+                    Write-Host '  npm run release (app)' -ForegroundColor Cyan
+                    npm run release | Out-Host
+                    if ($LASTEXITCODE) { throw "npm run release failed ($LASTEXITCODE)" }
+                }
+            } finally { Pop-Location }
+            robocopy $release $Out /E /NFL /NDL /NJH /NJS | Out-Null
+            if ($LASTEXITCODE -ge 8) { throw "robocopy $release -> $Out failed ($LASTEXITCODE)" }
+            $global:LASTEXITCODE = 0
+        }
+    }
+    Exe       = 'RusNet.Electron.exe'
     Keep      = @('Python')
     PreBuild  = {
         param($Config, $Out)
@@ -65,6 +99,7 @@ $Override = @{
         $venv = Join-Path $pyDir '.venv'
         $venvPy = Join-Path $venv 'Scripts\python.exe'
         $stamp = Join-Path $pyDir '.installed'
+        Remove-Item (Join-Path $pyDir 'rusnet-desktop.bat') -ErrorAction SilentlyContinue
         $sources = @(Get-ChildItem "$PSScriptRoot\rusnet" -Recurse -File | Where-Object { $_.FullName -notmatch '\\__pycache__\\' }) +
             @(Get-Item "$PSScriptRoot\pyproject.toml", "$PSScriptRoot\requirements.txt" -ErrorAction SilentlyContinue)
         $newest = ($sources | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1).LastWriteTimeUtc
@@ -79,10 +114,9 @@ $Override = @{
         & $py[0] @($py | Select-Object -Skip 1) -m venv $venv
         if ($LASTEXITCODE) { throw "python -m venv failed ($LASTEXITCODE)" }
         & $venvPy -m pip install --upgrade pip | Out-Host
-        & $venvPy -m pip install --upgrade "$PSScriptRoot[desktop,interfaces]" | Out-Host
+        & $venvPy -m pip install --upgrade "$PSScriptRoot[interfaces]" | Out-Host
         if ($LASTEXITCODE) { throw "pip install rusnet failed ($LASTEXITCODE)" }
         Set-Content (Join-Path $pyDir 'rusnet.bat') "@echo off`r`n`"$venvPy`" -m rusnet %*" -Encoding ASCII
-        Set-Content (Join-Path $pyDir 'rusnet-desktop.bat') "@echo off`r`n`"$venvPy`" -m rusnet.desktop %*" -Encoding ASCII
         Get-Date -Format o | Set-Content $stamp -Encoding ASCII
     }
 }

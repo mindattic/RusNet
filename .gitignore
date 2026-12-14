@@ -34,3 +34,4 @@ Thumbs.db
 app/node_modules/
 app/dist/
 app/artifacts/
+/artifacts/

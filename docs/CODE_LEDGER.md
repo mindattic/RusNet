@@ -5,27 +5,18 @@ Every tracked source file and the ticket in this repo's tree that accounts for i
 `tickets ledger RusNet`. Rows marked `assigned`
 are written by agents and kept on regeneration; a folder row (ending in `/`) covers every file under it.
 
-**Accounted: 39 of 39 files (100%).** Unseated: 0. Unaccounted: 0.
+**Accounted: 47 of 47 files (100%).** Unseated: 0. Unaccounted: 0.
 
 ## Assigned
 
 | Path | Ticket | How | Note |
 |---|---|---|---|
-| `dotnet/RusNet.Viewer.Tests/ViewerScriptTests.cs` | RN-T31 | assigned | tests of ViewerScript |
-| `dotnet/RusNet.Viewer/App.xaml` | RN-T31 | assigned | WPF host app |
-| `dotnet/RusNet.Viewer/App.xaml.cs` | RN-T31 | assigned | WPF host: startup report path |
-| `dotnet/RusNet.Viewer/Assets/viewer.htm` | RN-T31 | assigned | generated: `python -m rusnet viewer` (RN-LAW-5); checked in sync with the current assets |
-| `dotnet/RusNet.Viewer/KnownFolders.cs` | RN-T8 | assigned | Downloads for the .NET Open dialog (a cross-language port of paths.py, not R14 duplication) |
-| `dotnet/RusNet.Viewer/MainWindow.xaml` | RN-T31 | assigned | WPF host window (WebView2 only) |
-| `dotnet/RusNet.Viewer/MainWindow.xaml.cs` | RN-T31 | assigned | WPF host: WebView2, open dialog, Scan subprocess bridge |
-| `dotnet/RusNet.Viewer/ViewerScript.cs` | RN-T31 | assigned | safe window.rusnet.load call encoding |
-| `run.ps1` | RN-T20 | assigned | RN-T7's built deploy script (C:\Apps\RusNet, own winget prerequisite install); RN-T20 rebuilds it as a wrapper over deploy-lib.ps1 |
+| `run.ps1` | RN-T20 | assigned | RN-T7's built deploy script, rebuilt by RN-T20 as a wrapper over deploy-lib.ps1; RN-T49 makes it deploy the RusNet app (app\) with the Python side |
 | `rusnet/assets/components/` | RN-T31 | assigned | vendor: MindAttic.Components web themes and components, byte-identical to the owner repo on 2026-12-01 |
 | `rusnet/assets/rusnet-viewer.css` | RN-T31 | assigned | the viewer's layout over the Components tokens |
 | `rusnet/assets/rusnet-viewer.js` | RN-T31 | assigned | the viewer page: load API, host hooks, charts, map, cards, detail (R1) |
 | `rusnet/classify.py` | RN-T29 | assigned | offline device type and OS guess; RN-T12's SMB rule is one branch |
 | `rusnet/cli.py` | RN-T35 | assigned | command surface joining E1 (scan) and E2 (report, viewer, Downloads default): built membrane (R17); its schema parsing moved to `Scan.from_dict` (RN-T36, closed) |
-| `rusnet/desktop.py` | RN-T31 | assigned | pywebview host: open dialog (RN-T8) and Scan bridge (RN-T4), one feature (R1) |
 | `rusnet/discovery/` | RN-T29 | assigned | ping, ARP, SSDP, mDNS, DNS/NetBIOS, ports, OUI, interfaces: one module per discovery method |
 | `rusnet/model.py` | RN-T2 | assigned | schema v1 dataclasses, to_dict and from_dict (the standard map, read and written here since RN-T36); history credit RN-T9 was the version bump only |
 | `rusnet/paths.py` | RN-T8 | assigned | real Downloads folder (SHGetKnownFolderPath, registry fallback) |
@@ -39,14 +30,23 @@ are written by agents and kept on regeneration; a folder row (ending in `/`) cov
 
 | Path | Status | Ticket | From | Other tickets in its history |
 |---|---|---|---|---|
-| `dotnet/RusNet.Viewer.Tests/ViewerScriptTests.cs` | accounted | RN-T31 | assigned |  |
-| `dotnet/RusNet.Viewer/App.xaml` | accounted | RN-T31 | assigned |  |
-| `dotnet/RusNet.Viewer/App.xaml.cs` | accounted | RN-T31 | assigned |  |
-| `dotnet/RusNet.Viewer/Assets/viewer.htm` | accounted | RN-T31 | assigned |  |
-| `dotnet/RusNet.Viewer/KnownFolders.cs` | accounted | RN-T8 | assigned |  |
-| `dotnet/RusNet.Viewer/MainWindow.xaml` | accounted | RN-T31 | assigned |  |
-| `dotnet/RusNet.Viewer/MainWindow.xaml.cs` | accounted | RN-T31 | assigned |  |
-| `dotnet/RusNet.Viewer/ViewerScript.cs` | accounted | RN-T31 | assigned |  |
+| `app/contract.ts` | accounted | RN-T55 | history | RN-T55 |
+| `app/eslint.config.js` | accounted | RN-T55 | history | RN-T55 |
+| `app/mindattic-electron.config.js` | accounted | RN-T55 | history | RN-T55 |
+| `app/prettier.config.js` | accounted | RN-T55 | history | RN-T55 |
+| `app/src/main/index.ts` | accounted | RN-T55 | history | RN-T55 |
+| `app/src/preload/index.ts` | accounted | RN-T55 | history | RN-T55 |
+| `app/src/renderer/env.d.ts` | accounted | RN-T55 | history | RN-T55 |
+| `app/src/renderer/graph-shared.ts` | accounted | RN-T55 | history | RN-T55 |
+| `app/src/renderer/host.ts` | accounted | RN-T55 | history | RN-T55 |
+| `app/src/renderer/index.html` | accounted | RN-T55 | history | RN-T55 |
+| `app/src/renderer/main.tsx` | accounted | RN-T55 | history | RN-T55 |
+| `app/src/renderer/pages/NetworkPage.tsx` | accounted | RN-T55 | history | RN-T55 |
+| `app/src/renderer/views/FlowView.tsx` | accounted | RN-T55 | history | RN-T55 |
+| `app/src/renderer/views/MatrixView.tsx` | accounted | RN-T55 | history | RN-T55 |
+| `app/src/renderer/views/NervefieldView.tsx` | accounted | RN-T55 | history | RN-T55 |
+| `app/src/renderer/views/PulseView.tsx` | accounted | RN-T55 | history | RN-T55 |
+| `app/src/renderer/views/SankeyView.tsx` | accounted | RN-T55 | history | RN-T55 |
 | `run.ps1` | accounted | RN-T20 | assigned |  |
 | `rusnet/assets/components/button.css` | accounted | RN-T31 | assigned |  |
 | `rusnet/assets/components/dark.css` | accounted | RN-T31 | assigned |  |
@@ -61,7 +61,6 @@ are written by agents and kept on regeneration; a folder row (ending in `/`) cov
 | `rusnet/assets/rusnet-viewer.js` | accounted | RN-T31 | assigned |  |
 | `rusnet/classify.py` | accounted | RN-T29 | assigned |  |
 | `rusnet/cli.py` | accounted | RN-T35 | assigned |  |
-| `rusnet/desktop.py` | accounted | RN-T31 | assigned |  |
 | `rusnet/discovery/arp.py` | accounted | RN-T29 | assigned |  |
 | `rusnet/discovery/dns.py` | accounted | RN-T29 | assigned |  |
 | `rusnet/discovery/interfaces.py` | accounted | RN-T29 | assigned |  |

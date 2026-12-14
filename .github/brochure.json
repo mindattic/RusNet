@@ -21,7 +21,7 @@
     { "title": "Light service probe", "text": "A plain TCP connect to common service ports, with a short banner, or the full service-port list with `--full-ports`." },
     { "title": "A standard JSON map", "text": "`network-map.json` follows schema v1, documented in the repo, so any RusNet viewer can render anyone's scan." },
     { "title": "One self-contained report", "text": "Summary tiles, donut and bar charts, a radial network map, device groups, per-device detail, context menus and live search, all in one offline HTML file." },
-    { "title": "Three ways to view", "text": "Open the report in any browser, or use the Python (pywebview) or .NET WebView2 desktop app, both of which can run a scan from their own **Scan** button." },
+    { "title": "One suite", "text": "The RusNet app scans and shows live connections and every view; the Python CLI scans from a console; the HTML report is a shareable export that opens in any browser." },
     { "title": "No dependencies for the core", "text": "Scanning, the JSON map and the HTML report need only Python 3.9 or later and its standard library, on Windows, macOS or Linux." }
   ],
   "stepsTitle": "From scan to shareable map",
@@ -37,7 +37,7 @@
     "lang": "powershell",
     "code": "git clone https://github.com/mindattic/RusNet.git\ncd RusNet\npython -m rusnet scan --open\npython -m rusnet scan -n 192.168.1.0/24\npython -m rusnet report network-map.json"
   },
-  "stack": ["Python 3.9+", "HTML, CSS and JavaScript", ".NET 10", "WPF", "WebView2"],
+  "stack": ["Python 3.9+", "Electron", "TypeScript", "React", "HTML, CSS and JavaScript"],
   "ecosystem": {
     "text": "RusNet's report reuses MindAttic.Components for its themes, buttons, tags, modals, toolbar and sun and moon theme toggle. Those sources are vendored into the report, so every page stays a single self-contained file.",
     "related": [
@@ -48,7 +48,7 @@
   "status": {
     "stage": "Released",
     "headline": "1.0 works end to end",
-    "text": "Live scanning, the JSON map, the self-contained report and both desktop viewers with a Scan button all work in 1.0.0. The remaining milestone work is moving the deployment onto the shared MindAttic run menu.",
+    "text": "Live scanning, the JSON map, and the self-contained report all work in 1.0.0, and one install now deploys the RusNet app with the Python scanner. The remaining work is the rest of the one-suite epic: the Inventory page, live capture and polish.",
     "milestone": "RusNet 1.0 on the shared run menu, deployed from one standard location."
   },
   "callToAction": "Map your network"

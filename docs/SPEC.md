@@ -13,15 +13,16 @@ status: living
 In `docs/ECOSYSTEM.md` RusNet is a **product** (an app): it uses the platform for UI and shipping and owns none of those concerns.
 
 RusNet scans the network you administer and gives you every reachable device, what it is and how it connects, as a
-standard JSON map (schema v1) and one self-contained interactive HTML report. The core is Python stdlib only; the
-viewer runs in a browser, in a pywebview window, or in a .NET WebView2 app with a Scan button. 1.0 is feature
-complete; the finished product is 1.0 on the shared run menu, installed only from R:.
+standard JSON map (schema v1) and one self-contained interactive HTML report. It is one suite: the **RusNet app**
+(`app\`, Electron on the MindAttic kit; `RusNet.Electron.exe`) for scanning, live connections and every view, the
+**Python CLI** (`rusnet scan|report|viewer`, stdlib-only core) that does the scanning, and the **HTML export**, a
+single shareable file that opens in any browser. One install, `<Release folder>\RusNet\`, holds all three.
 
 ## 2. Scope boundary
 ### 2.1 In the product
 - Benign discovery: ping sweep, ARP table, SSDP and mDNS advertisements, common ports, OUI vendors.
 - Offline classification (hostname, vendor, OS guess, device type).
-- The JSON map, the offline HTML report and three viewer hosts.
+- The JSON map, the offline HTML report (a shareable export) and the RusNet app with scanning, live connections and views.
 
 ### 2.2 Never in the product
 - Anything offensive: logging in, exploiting or evading (BIBLE §3).
@@ -45,12 +46,13 @@ complete; the finished product is 1.0 on the shared run menu, installed only fro
   (R17). Evidence: 414620d.
 
 ### E2. Reports and viewers — RN-T30 — built
-#### F2.1 Report and desktop viewers — RN-T31 — built
+#### F2.1 Report and viewers — RN-T31 — built
 - **S2.1.1 Self-contained report** — RN-T32 — built
   As the owner, I want one report file that works offline, so that I can keep or share a scan.
   Acceptance: Given a scan, when it finishes, then `network-map.json` (schema v1) and one `network-map.htm` with the
   viewer and data inlined are written. Evidence: `rusnet/report.py`, `docs/SCHEMA.md`.
 - **S2.1.2 Scan from the viewer** — RN-T4 — built
+  The pywebview and .NET WebView2 hosts that carried the Scan button were retired by RN-T49; the RusNet app scans now.
 - **S2.1.3 Reports default to Downloads** — RN-T8 — built
 - **S2.1.4 Schema v1 read in one place** (debt) — RN-T36 — built
   Acceptance: Given an existing `network-map.json`, when `rusnet report` runs, then the same `.htm` is written, schema v1 is
@@ -72,14 +74,21 @@ complete; the finished product is 1.0 on the shared run menu, installed only fro
 #### F4.1 Shared run menu on R: — RN-T23 — MS-79
 - **run.ps1 over deploy-lib.ps1** — RN-T20 — MS-79
   As the owner, I want RusNet on the shared run menu, so that it installs like every other MindAttic app.
-  Acceptance: Given Redeploy, when it runs, then `<Release folder>\RusNet\` holds the viewer and its
-  Python side, and Run Release starts the viewer.
+  Acceptance: Given Redeploy, when it runs, then `<Release folder>\RusNet\` holds the app and its
+  Python side, and Run Release starts the app.
 #### F4.2 No C: copy left — RN-T24 — MS-79
 - **Delete the old deploy** — RN-T21 — MS-79
   Acceptance: `C:\Apps\RusNet` does not exist, and Scan in Run Release renders a report.
 
+### E5. One RusNet suite — RN-T46 — active
+#### F5.1 One RusNet install — RN-T49 — built
+  As the owner, I want one RusNet install, so that the app, the scanner and the CLI deploy and run together.
+  Acceptance: Given Redeploy, when it runs, then `<Release folder>\RusNet\` holds `RusNet.Electron.exe` and Electron's
+  runtime beside it, `rusnet\` and `Python\` (venv and `rusnet.bat`); Run Release starts `RusNet.Electron.exe`; no
+  `Windows\RusNet.Viewer.exe` or `Python\rusnet-desktop.bat` is left; `dotnet\` and `rusnet/desktop.py` are gone.
+
 ## 5. Non-functional requirements
-- Python 3.9+, stdlib core; pywebview optional (RN-LAW-3).
+- Python 3.9+, stdlib core; psutil optional (RN-LAW-3).
 - Reports are self-contained, nothing fetched at view time (RN-LAW-4).
 - `docs/SCHEMA.md` and `rusnet/model.py` change together (RN-LAW-2).
 
@@ -100,3 +109,4 @@ Platform concerns it uses (`docs/ECOSYSTEM.md`): UI controls — **MindAttic.Com
 | 2026-12-01 | Build-up plan phase (comb): built membrane S1.0.1 (RN-T35) recorded under E1; debt S2.1.4 (RN-T36) and S2.1.5 (RN-T37) filed under F2.1 without reopening it (R13) | RN-T36 |
 | 2026-12-01 | Build: debt S2.1.4 built, schema v1 read only in `model.py` (`Scan.from_dict`); `cli._load_scan` only opens the file | RN-T36 |
 | 2026-12-01 | Build: debt S2.1.5 built, report head fetches nothing (Google Fonts links dropped, system font stack kept), `viewer.htm` regenerated | RN-T37 |
+| 2026-12-14 | One suite: the RusNet app (Electron) is the one UI; the .NET WebView2 and pywebview viewers retired; run.ps1 deploys the app with the Python side | RN-T49 |

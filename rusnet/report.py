@@ -1,7 +1,7 @@
 """Build the self-contained HTML report / viewer.
 
-The same HTML serves three purposes: a one-off report with a scan embedded, an empty viewer shell a
-native host loads files into, and a drag-drop viewer in a plain browser. All CSS and JS are inlined
+The same HTML serves two purposes: a shareable report with a scan embedded, and an empty drag-drop
+viewer in a plain browser. All CSS and JS are inlined
 so a single .htm file is fully self-contained and works offline. The MindAttic.Components themes,
 button, tag, modal, toolbar and the sun/moon ThemeToggle are reused from the bundled assets.
 """

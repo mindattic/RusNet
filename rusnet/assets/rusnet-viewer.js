@@ -1,9 +1,8 @@
 /* RusNet viewer - renders a RusNet scan JSON into the full interactive report.
 
-   Single entry point for every host (plain browser, the Python pywebview app, the .NET WebView2
-   app): window.rusnet.load(data), where data is a parsed RusNet report object (schema v1). Native
-   hosts open a file with their own dialog and call load() with the parsed object; in a plain browser
-   the toolbar's Open button and drag-drop read the file in-page as a fallback.
+   Single entry point for whatever hosts the page: window.rusnet.load(data), where data is a parsed
+   RusNet report object (schema v1). A host with its own file dialog calls load() with the parsed
+   object; in a plain browser the toolbar's Open button and drag-drop read the file in-page.
 
    Everything is drawn from the data with no external libraries, so the page stays self-contained and
    works offline. */
