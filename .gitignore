@@ -29,3 +29,8 @@ rusnet/data/oui-full.txt
 .idea/
 .DS_Store
 Thumbs.db
+
+# Electron app (app\)
+app/node_modules/
+app/dist/
+app/artifacts/
