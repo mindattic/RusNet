@@ -9,7 +9,8 @@ export default {
       executableName: "RusNet.Electron",
       // Capture and the fuller system reads (Security event log, BitLocker, open file handles) all need
       // admin, so the packaged exe always asks for it on launch rather than failing quietly mid-session.
-      win: { requestedExecutionLevel: "requireAdministrator" },
+      // The app icon (assets/icon.ico, MAT-T703); without it the exe shows Electron's default icon.
+      win: { requestedExecutionLevel: "requireAdministrator", icon: "../assets/icon.ico" },
     },
   },
 };
