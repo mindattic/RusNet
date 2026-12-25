@@ -32,6 +32,8 @@ export function NetworkPage() {
 
   const scan = host.useHostCall("network.scan");
   const refreshConnections = host.useHostCall("network.refreshConnections");
+  // The 4-second reading has its own call: sharing the button's would disable the button, and take its focus, each time.
+  const poll = host.useHostCall("network.refreshConnections");
 
   const [view, setView] = useState<ViewId>("nervefield");
   const prefix = useId();
@@ -48,13 +50,13 @@ export function NetworkPage() {
     if (firedRef.current || status === undefined) return;
     firedRef.current = true;
     void scan.call({});
-    void refreshConnections.call({});
+    void poll.call({});
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fire once the bridge is confirmed live; deps below don't need to retrigger it
   }, [status]);
 
   useEffect(() => {
     const timer = setInterval(() => {
-      void refreshConnections.call({});
+      void poll.call({});
     }, 4000);
     return () => {
       clearInterval(timer);
@@ -86,7 +88,12 @@ export function NetworkPage() {
         <Button disabled={scan.loading} onClick={() => void scan.call({})}>
           {scan.loading ? "Scanning…" : "Rescan network"}
         </Button>
-        <Button disabled={refreshConnections.loading} onClick={() => void refreshConnections.call({})}>
+        {/* busy hides the label, and the name with it, so the name is given apart. */}
+        <Button
+          aria-label="Refresh connections"
+          busy={refreshConnections.loading}
+          onClick={() => void refreshConnections.call({})}
+        >
           Refresh connections
         </Button>
         <TunePanel />
