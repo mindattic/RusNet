@@ -4,8 +4,8 @@ import { CATEGORY_CUE } from "../a11y/category";
 import { Pane } from "../a11y/panes";
 import { GRAPHIC_MIN_ALPHA } from "../a11y/tokens";
 import { useActiveCell } from "../a11y/useActiveCell";
-import { host } from "../host";
 import { EdgeDetail } from "./EdgeDetail";
+import type { ViewProps } from "./trafficFilter";
 import { CATEGORY_COLOR, DEEPSEA, buildFlowGraph, type FlowEdge } from "../graph-shared";
 
 const MAX_PROCESSES = 40;
@@ -15,9 +15,7 @@ const ROW_LABEL_W = 180;
 const COL_LABEL_H = 120;
 const PAGE_ROWS = 10;
 
-export function MatrixView() {
-  const devices = host.useHostState("network.devices", []);
-  const connections = host.useHostState("network.connections", []);
+export function MatrixView({ devices, connections, empty }: ViewProps) {
   const [selected, setSelected] = useState<FlowEdge | null>(null);
 
   const { rows, cols, cellByKey, maxWeight } = useMemo(() => {
@@ -209,6 +207,7 @@ export function MatrixView() {
             </div>
           ))}
         </div>
+        {rows.length === 0 ? empty : null}
       </Pane>
 
       {selected ? (

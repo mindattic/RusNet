@@ -4,17 +4,14 @@ import { usePrefersReducedMotion } from "../a11y/motion";
 import { Pane } from "../a11y/panes";
 import { GRAPHIC_MIN_ALPHA } from "../a11y/tokens";
 import { useActiveOptions } from "../a11y/useActiveOptions";
-import { host } from "../host";
 import { EdgeDetail, edgeLabel } from "./EdgeDetail";
+import type { ViewProps } from "./trafficFilter";
 import { CATEGORY_COLOR, DEEPSEA, buildFlowGraph, type FlowBox, type FlowEdge } from "../graph-shared";
 
 const MAX_PROCESSES = 30;
 const MAX_DESTINATIONS = 20;
 
-export function FlowView() {
-  const devices = host.useHostState("network.devices", []);
-  const connections = host.useHostState("network.connections", []);
-
+export function FlowView({ devices, connections, empty }: ViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const boxRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const [positions, setPositions] = useState<Map<string, { x: number; y: number }>>(new Map());
@@ -217,6 +214,7 @@ export function FlowView() {
             </div>
           </div>
         </div>
+        {curves.length === 0 ? empty : null}
       </Pane>
 
       {selected ? (

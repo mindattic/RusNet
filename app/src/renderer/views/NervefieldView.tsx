@@ -20,6 +20,7 @@ import {
   type Connection,
   type Device,
 } from "../graph-shared";
+import type { ViewProps } from "./trafficFilter";
 
 interface GraphNode {
   id: string;
@@ -165,9 +166,8 @@ function MoveButtons({ what, onMove }: { what: string; onMove: (dx: number, dy: 
   );
 }
 
-export function NervefieldView() {
-  const devices = host.useHostState("network.devices", []);
-  const connections = host.useHostState("network.connections", []);
+/** `unread`: the connections could not be read, which the devices alone would hide. */
+export function NervefieldView({ devices, connections, empty, unread }: ViewProps & { readonly unread: boolean }) {
   const listening = host.useHostState("network.listening");
   const startListening = host.useHostCall("network.startListening");
   const stopListening = host.useHostCall("network.stopListening");
@@ -187,6 +187,8 @@ export function NervefieldView() {
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const nodesRef = useRef<Map<string, GraphNode>>(new Map());
+  /** Every device drawn so far, by id. */
+  const placesRef = useRef<Map<string, GraphNode>>(new Map());
   const edgesRef = useRef<GraphEdge[]>([]);
   const prominentRef = useRef<Set<string>>(new Set());
   const [selectedNode, setSelectedNode] = useState<GraphNode | null>(null);
@@ -228,8 +230,10 @@ export function NervefieldView() {
       return { x: 420 + Math.cos(angle) * radius, y: 300 + Math.sin(angle) * radius };
     };
 
+    // A device the filter hides comes back where it was, pinned if it was.
+    for (const node of existing.values()) if (node.kind === "device") placesRef.current.set(node.id, node);
     for (const spec of model.nodes) {
-      const prior = existing.get(spec.id);
+      const prior = existing.get(spec.id) ?? placesRef.current.get(spec.id);
       const p = prior ?? { ...spawnPosition(), vx: 0, vy: 0 };
       next.set(spec.id, { ...spec, x: p.x, y: p.y, vx: p.vx, vy: p.vy, pinned: prior?.pinned });
     }
@@ -838,6 +842,8 @@ export function NervefieldView() {
         >
           {`Pin layout (${SHORTCUTS.pinLayout})`}
         </button>
+        {/* This PC is always there, so it alone is an empty graph. */}
+        {model.nodes.length === 1 || unread ? empty : null}
       </Pane>
 
       <Pane

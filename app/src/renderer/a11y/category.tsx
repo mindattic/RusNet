@@ -2,12 +2,12 @@ import { CATEGORY_COLOR, type EdgeCategory } from "../graph-shared";
 
 /** A shape and a name for each traffic category, so its colour is never the only cue (WCAG 1.4.1). */
 export const CATEGORY_CUE: Record<EdgeCategory, { glyph: string; name: string }> = {
-  control: { glyph: "●", name: "control" },
+  web: { glyph: "○", name: "web" },
   smb: { glyph: "■", name: "file sharing" },
   rdp: { glyph: "◆", name: "remote desktop" },
   print: { glyph: "▲", name: "printing" },
   db: { glyph: "✚", name: "database" },
-  web: { glyph: "○", name: "web" },
+  control: { glyph: "●", name: "other traffic" },
 };
 
 export function CategoryTag({ cat }: { cat: EdgeCategory }) {

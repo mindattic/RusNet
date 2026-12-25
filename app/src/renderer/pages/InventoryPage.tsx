@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { flushSync } from "react-dom";
 import {
   Button,
   Card,
@@ -17,8 +18,8 @@ import {
 } from "@mindattic/electron-react";
 import { cssVar } from "@mindattic/electron-tokens";
 import { PageFrame } from "../a11y/PageFrame";
-import { announce } from "../a11y/announcer";
-import { Pane } from "../a11y/panes";
+import { announce, announceNow } from "../a11y/announcer";
+import { Pane, focusMainPane } from "../a11y/panes";
 import { host } from "../host";
 import { BarCard, DonutCard } from "../inventory/Charts";
 import { Collapsible } from "../inventory/Collapsible";
@@ -192,6 +193,55 @@ export function InventoryPage() {
     return [...map.entries()].sort((a, b) => b[1].length - a[1].length);
   }, [hosts]);
 
+  const scanning = status?.scanning ?? scan.loading;
+  const noReport = scanning
+    ? {
+        title: "Scanning the network…",
+        description: "This can take up to two minutes. The devices appear here when it is done.",
+        icon: <Spinner />,
+      }
+    : status?.error
+      ? { title: "The scan failed", description: status.error }
+      : {
+          title: "No report loaded",
+          description:
+            "Nothing has been scanned since RusNet started. Scan your network, open a RusNet JSON report, or drag one onto this page.",
+        };
+  const noHosts =
+    all.length === 0 ? (
+      <EmptyState
+        compact
+        title="This report has no devices"
+        description="The scan found nothing that answered. Check that this PC is connected, then scan again."
+      />
+    ) : (
+      <EmptyState
+        compact
+        title="No device matches the filter"
+        description={`The report has ${String(all.length)} devices. ${[
+          query && `None${typeFilter ? " of this type" : ""} has "${query}" in it.`,
+          typeFilter && `Only the type ${typeFilter} is shown.`,
+        ]
+          .filter(Boolean)
+          .join(" ")}`}
+        actions={
+          <Button
+            onClick={() => {
+              // The pressed button must be gone first, or focus goes back to it and is lost with it.
+              flushSync(() => {
+                setQuery("");
+                setTypeFilter(undefined);
+              });
+              announceNow("Filter cleared", { key: "filter" });
+              focusMainPane();
+            }}
+          >
+            Clear filter
+          </Button>
+        }
+      />
+    );
+
   const when = (report?.finished_at ?? report?.started_at ?? "").replace("T", " ").slice(0, 19);
   const portCounts = countBy(
     all.flatMap((h) => h.ports ?? []),
@@ -269,15 +319,17 @@ export function InventoryPage() {
       </Pane>
 
       <div className="rn-inv-scroll">
+        {report && status?.error ? (
+          <p style={{ color: cssVar("MaBad") }}>The last scan failed: {status.error}</p>
+        ) : null}
         {!report ? (
           <Pane main label="Inventory">
             <EmptyState
-              title={status?.scanning ? "Scanning the network…" : "No report loaded"}
-              description="Scan your network, open a RusNet JSON report, or drag one onto this page."
+              {...noReport}
               actions={
                 <>
-                  <Button disabled={status?.scanning ?? scan.loading} onClick={() => void scan.call({})}>
-                    Scan this network
+                  <Button disabled={scanning} onClick={() => void scan.call({})}>
+                    {status?.error ? "Scan again" : "Scan this network"}
                   </Button>
                   <Button onClick={() => void openReport()}>Open a report</Button>
                 </>
@@ -350,7 +402,7 @@ export function InventoryPage() {
                   <RadialMap hosts={hosts} onOpen={setDetail} />
                 </div>
               ) : (
-                <EmptyState compact title="No hosts match the current filter." />
+                noHosts
               )}
             </Collapsible>
 
@@ -384,7 +436,7 @@ export function InventoryPage() {
                   <HostGroup type={type} hosts={members} onOpen={setDetail} />
                 </Collapsible>
               ))}
-              {hosts.length ? null : <EmptyState compact title="No hosts match the current filter." />}
+              {hosts.length ? null : noHosts}
             </Collapsible>
           </ContextMenu>
         )}

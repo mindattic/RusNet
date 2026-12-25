@@ -201,6 +201,17 @@ host.mapMethod<ParamsOf<Contract, "report.load">, ResultOf<Contract, "report.loa
   },
 );
 
+/** Why a command failed, without the command line that Node puts in the message: the last line it wrote says it best. */
+function commandFailure(error: unknown, program: string): string {
+  const { code, killed, stderr } = error as { code?: unknown; killed?: boolean; stderr?: string };
+  if (code === "ENOENT") return `${program} was not found on this PC.`;
+  if (killed) return `${program} took too long and was stopped.`;
+  const said = stderr?.trim().split(/\r?\n/).at(-1);
+  if (said) return said;
+  if (typeof code === "number") return `${program} stopped with exit code ${String(code)}.`;
+  return error instanceof Error ? error.message : String(error);
+}
+
 host.mapMethod<Record<string, never>, ResultOf<Contract, "network.scan">>(
   "network.scan",
   async () => {
@@ -233,7 +244,7 @@ host.mapMethod<Record<string, never>, ResultOf<Contract, "network.scan">>(
       patchStatus({ scanning: false, lastScanAt: new Date().toISOString(), error: undefined });
       return { deviceCount: devices.length };
     } catch (error) {
-      patchStatus({ scanning: false, error: error instanceof Error ? error.message : String(error) });
+      patchStatus({ scanning: false, error: commandFailure(error, "Python") });
       throw error;
     } finally {
       void rm(`${basename}.json`, { force: true });
@@ -246,7 +257,8 @@ const CONNECTIONS_SCRIPT = `
 $ErrorActionPreference = 'SilentlyContinue'
 $procsById = @{}
 Get-Process | ForEach-Object { $procsById[$_.Id] = $_.ProcessName }
-$rows = @(Get-NetTCPConnection -State Established | ForEach-Object {
+$problems = @()
+$rows = @(Get-NetTCPConnection -State Established -ErrorVariable problems | ForEach-Object {
   [PSCustomObject]@{
     id = "$($_.LocalPort)-$($_.RemoteAddress)-$($_.RemotePort)"
     processName = $procsById[[int]$_.OwningProcess]
@@ -257,8 +269,26 @@ $rows = @(Get-NetTCPConnection -State Established | ForEach-Object {
     state = $_.State.ToString()
   }
 })
-$rows | ConvertTo-Json -Compress
+# Finding none is an error of its own to this cmdlet, and not a failure.
+$problem = $problems | Where-Object { $_.CategoryInfo.Category -ne 'ObjectNotFound' } | Select-Object -First 1
+$answer = @{ rows = $rows }
+if ($problem -and $rows.Count -eq 0) {
+  $answer.problem = [string]$problem
+  $answer.refused = "$($problem.CategoryInfo.Category)" -eq 'PermissionDenied' -or
+    $problem.Exception -is [UnauthorizedAccessException] -or "$($problem.Exception.NativeErrorCode)" -eq 'AccessDenied'
+}
+$answer | ConvertTo-Json -Compress -Depth 4
 `;
+
+/** Windows gave no list of connections, and said why. */
+class ConnectionsUnread extends Error {
+  constructor(
+    message: string,
+    readonly refused: boolean,
+  ) {
+    super(message);
+  }
+}
 
 host.mapMethod<Record<string, never>, ResultOf<Contract, "network.refreshConnections">>(
   "network.refreshConnections",
@@ -269,17 +299,25 @@ host.mapMethod<Record<string, never>, ResultOf<Contract, "network.refreshConnect
         ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", CONNECTIONS_SCRIPT],
         { timeout: 20_000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 },
       );
-      const text = stdout.trim();
-      const parsed: unknown = text ? JSON.parse(text) : [];
-      const rows = (Array.isArray(parsed) ? parsed : [parsed]) as (Connection | null)[];
+      const { rows, problem, refused } = JSON.parse(stdout) as {
+        rows: (Connection | null)[];
+        problem?: string;
+        refused?: boolean;
+      };
+      if (problem !== undefined) throw new ConnectionsUnread(problem, refused === true);
       const connections = rows.filter(
         (row): row is Connection => row !== null && typeof row.id === "string" && Boolean(row.processName),
       );
       host.setState("network.connections", connections);
-      patchStatus({ lastConnectionsAt: new Date().toISOString(), error: undefined });
+      patchStatus({ lastConnectionsAt: new Date().toISOString(), connectionsProblem: undefined });
       return { count: connections.length };
     } catch (error) {
-      patchStatus({ error: error instanceof Error ? error.message : String(error) });
+      patchStatus({
+        connectionsProblem:
+          error instanceof ConnectionsUnread
+            ? { message: error.message, refused: error.refused }
+            : { message: commandFailure(error, "PowerShell"), refused: false },
+      });
       throw error;
     }
   },

@@ -1,6 +1,6 @@
 import type { StateOf } from "@mindattic/electron-bridge/contract";
 import type contract from "../../contract";
-import { DEEPSEA } from "./a11y/tokens";
+import { DEEPSEA, TRAFFIC_TOKENS } from "./a11y/tokens";
 
 type Contract = typeof contract;
 export type Device = StateOf<Contract, "network.devices">[number];
@@ -24,34 +24,47 @@ export const SETTINGS_SLIDERS: { key: "magnetism" | "spring" | "curve" | "dampin
   { key: "speed", label: "Flow speed", min: 0.3, max: 2.5, step: 0.05 },
 ];
 
-export type EdgeCategory = "control" | "smb" | "rdp" | "print" | "db" | "web";
+export type EdgeCategory = keyof typeof TRAFFIC_TOKENS;
 
-/**
- * The graph views' own bioluminescent palette — deliberately not the house UI tokens. Canvas
- * fillStyle/strokeStyle can't read a `var(--token)` reference the way a DOM element's style can
- * (it silently keeps whatever colour was last set, which is how an earlier pass collapsed every
- * node to one stray colour), and a generative glowing network diagram is a data visualisation,
- * not app chrome — the house tokens (chrome/accent/good/warn/bad/other) have no "six traffic
- * categories" slot to begin with.
- */
 export { DEEPSEA };
 
-export const CATEGORY_COLOR: Record<EdgeCategory, string> = {
-  control: DEEPSEA.cyan,
-  smb: DEEPSEA.amber,
-  rdp: DEEPSEA.violet,
-  print: DEEPSEA.coral,
-  db: DEEPSEA.steel,
-  web: DEEPSEA.slate,
+/**
+ * Each traffic kind's colour as #rrggbb, read from the kit's stylesheet: a canvas silently ignores a `var(--token)`, and
+ * the views add an alpha to the hex.
+ */
+export const CATEGORY_COLOR = readTrafficColors();
+
+function readTrafficColors(): Record<EdgeCategory, string> {
+  const probe = document.createElement("div");
+  probe.dataset.theme = "dark";
+  document.documentElement.append(probe);
+  const style = getComputedStyle(probe);
+  const colors = Object.fromEntries(
+    Object.entries(TRAFFIC_TOKENS).map(([cat, token]) => {
+      const color = style.getPropertyValue(`--ma-${token}`).trim();
+      if (!/^#[0-9a-f]{6}$/i.test(color)) throw new Error(`--ma-${token} is not a #rrggbb colour: "${color}"`);
+      return [cat, color];
+    }),
+  ) as Record<EdgeCategory, string>;
+  probe.remove();
+  return colors;
+}
+
+/** The remote ports that put a connection in a kind; any other port is "control". */
+export const CATEGORY_PORTS: Record<Exclude<EdgeCategory, "control">, readonly number[]> = {
+  web: [80, 443, 8080, 8443],
+  smb: [139, 445],
+  rdp: [3389],
+  print: [515, 631, 9100],
+  db: [1433, 3306, 5432, 6379, 27017],
 };
 
+const CATEGORY_BY_PORT = new Map(
+  Object.entries(CATEGORY_PORTS).flatMap(([cat, ports]) => ports.map((port) => [port, cat as EdgeCategory] as const)),
+);
+
 export function portCategory(port: number | undefined): EdgeCategory {
-  if (port === 9100 || port === 515 || port === 631) return "print";
-  if (port === 3389) return "rdp";
-  if (port === 1433 || port === 5432 || port === 3306 || port === 27017 || port === 6379) return "db";
-  if (port === 445 || port === 139) return "smb";
-  if (port === 80 || port === 443 || port === 8080 || port === 8443) return "web";
-  return "control";
+  return (port === undefined ? undefined : CATEGORY_BY_PORT.get(port)) ?? "control";
 }
 
 export function hashSeed(id: string): number {

@@ -80,7 +80,7 @@ export function GatewayMonitorPage() {
         {current && <Now current={current} log={log} />}
         {settings && <WhatIsSent seconds={settings.intervalSeconds} current={current} />}
         <History readAt={current?.readAt} log={log} />
-        {log && <Outages log={log} lostInARow={settings?.lostInARow ?? 0} />}
+        {log && settings && <Outages log={log} lostInARow={settings.lostInARow} enabled={enabled} />}
         {log && log.gaps.length > 0 && <Pauses log={log} />}
       </Pane>
     </PageFrame>
@@ -227,7 +227,7 @@ function History({ readAt, log }: { readAt: number | undefined; log: Log | undef
   );
 }
 
-function Outages({ log, lostInARow }: { log: Log; lostInARow: number }) {
+function Outages({ log, lostInARow, enabled }: { log: Log; lostInARow: number; enabled: boolean }) {
   return (
     <section aria-labelledby="rn-gw-outages">
       <h2 id="rn-gw-outages">Outage log</h2>
@@ -236,7 +236,14 @@ function Outages({ log, lostInARow }: { log: Log; lostInARow: number }) {
         ping and ends at the first reply, so both are as exact as the time between pings.
       </p>
       {log.outages.length === 0 ? (
-        <EmptyState title="No outage logged" />
+        <EmptyState
+          title="No outage logged"
+          description={
+            enabled
+              ? "Nothing has failed while the monitor was on. The next outage is logged here."
+              : "The monitor is off, so outages aren't noticed. Turn on, at the top of the page, starts it."
+          }
+        />
       ) : (
         <table className="rn-gw-table">
           <thead>

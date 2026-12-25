@@ -8,7 +8,8 @@
  * - Nothing speaks except through announce (throttled), announceNow (the user asked) and announceAlert (interrupts).
  *   Live capture never announces packets: it puts its numbers in PageFrame's `summary`.
  * - Anything that moves on its own asks usePrefersReducedMotion.
- * - A traffic colour always comes with its CATEGORY_CUE, and a new graph colour with a row in VIEW_PAIRS.
+ * - A traffic colour is CATEGORY_COLOR (a kit token, named in TRAFFIC_TOKENS) and always comes with its CATEGORY_CUE; a
+ *   new graph colour gets a row in viewPairs.
  * - Pointer targets are at least 24 by 24 px (2.5.8), and whatever dragging does a button does too (2.5.7).
  * - Elevation and any other sign-in is left to Windows' own prompt; never ask for a password or a puzzle (3.3.8).
  */

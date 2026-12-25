@@ -1,8 +1,7 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { CategoryTag } from "../a11y/category";
 import { usePrefersReducedMotion } from "../a11y/motion";
 import { Pane } from "../a11y/panes";
-import { host } from "../host";
 import {
   CATEGORY_COLOR,
   DEEPSEA,
@@ -10,15 +9,12 @@ import {
   type Connection,
   type Device,
   type EdgeCategory,
-  type FlowBox,
 } from "../graph-shared";
+import { filterTraffic, type TrafficFilter, type ViewProps } from "./trafficFilter";
 
 const HISTORY_LEN = 90;
 const MAX_ROWS = 16;
 const ROW_H = 44;
-// Stable fallbacks: a fresh [] each render would read as a new snapshot and re-sample forever.
-const NO_DEVICES: Device[] = [];
-const NO_CONNECTIONS: Connection[] = [];
 
 interface Row {
   id: string;
@@ -27,43 +23,37 @@ interface Row {
   history: number[];
 }
 
-interface Entry {
-  label: string;
-  cat: EdgeCategory;
-  history: number[];
+interface Sample {
+  readonly devices: Device[];
+  readonly connections: Connection[];
 }
 
-function sampleHistory(prev: Map<string, Entry>, destinations: FlowBox[]): Map<string, Entry> {
-  const next = new Map(prev);
-  const seen = new Set<string>();
-  for (const d of destinations) {
-    seen.add(d.id);
-    const history = prev.get(d.id)?.history ?? new Array<number>(HISTORY_LEN).fill(0);
-    next.set(d.id, { label: d.label, cat: d.cat, history: [...history.slice(1), d.count] });
-  }
-  // destinations that dropped out of live connections this tick still decay to zero, not vanish
-  for (const [id, entry] of prev) {
-    if (!seen.has(id)) next.set(id, { ...entry, history: [...entry.history.slice(1), 0] });
-  }
-  return next;
+/** Each destination's connection count over the samples, busiest first; one that went away falls to zero. */
+function rowsOf(samples: readonly Sample[], filter: TrafficFilter): Row[] {
+  const rows = new Map<string, Row>();
+  samples.forEach((sample, i) => {
+    const { devices, connections } = filterTraffic(sample.devices, sample.connections, filter);
+    for (const { id, label, cat, count } of buildFlowGraph(devices, connections).destinations) {
+      const history = rows.get(id)?.history ?? new Array<number>(HISTORY_LEN).fill(0);
+      history[HISTORY_LEN - samples.length + i] = count;
+      rows.set(id, { id, label, cat, history });
+    }
+  });
+  const sum = (row: Row) => row.history.reduce((s, v) => s + v, 0);
+  return [...rows.values()].sort((a, b) => sum(b) - sum(a)).slice(0, MAX_ROWS);
 }
 
-export function PulseView() {
-  const devices = host.useHostState("network.devices", NO_DEVICES);
-  const connections = host.useHostState("network.connections", NO_CONNECTIONS);
-  const [history, setHistory] = useState<Map<string, Entry>>(() => new Map());
-  const [sampled, setSampled] = useState<{ devices: typeof devices; connections: typeof connections } | null>(null);
+/** Takes the traffic unfiltered, with the filter beside it, so that a new filter applies to the past samples too. */
+export function PulseView({ devices, connections, filter, empty }: ViewProps & { readonly filter: TrafficFilter }) {
+  const [samples, setSamples] = useState<readonly Sample[]>([]);
 
   // re-sample whenever the live connection snapshot changes
-  if (sampled?.devices !== devices || sampled.connections !== connections) {
-    setSampled({ devices, connections });
-    setHistory(sampleHistory(history, buildFlowGraph(devices, connections).destinations));
+  const last = samples.at(-1);
+  if (last?.devices !== devices || last.connections !== connections) {
+    setSamples([...samples, { devices, connections }].slice(-HISTORY_LEN));
   }
 
-  const rows: Row[] = [...history.entries()]
-    .map(([id, e]) => ({ id, label: e.label, cat: e.cat, history: e.history }))
-    .sort((a, b) => b.history.reduce((s, v) => s + v, 0) - a.history.reduce((s, v) => s + v, 0))
-    .slice(0, MAX_ROWS);
+  const rows = useMemo(() => rowsOf(samples, filter), [samples, filter]);
 
   const reduced = usePrefersReducedMotion();
   const maxVal = Math.max(1, ...rows.flatMap((r) => r.history));
@@ -82,7 +72,7 @@ export function PulseView() {
       }}
     >
       {rows.length === 0 ? (
-        <div style={{ color: DEEPSEA.inkDim, fontSize: 13 }}>Waiting for traffic to pulse…</div>
+        empty
       ) : (
         <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
           {rows.map((r) => {

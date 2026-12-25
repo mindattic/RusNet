@@ -1,0 +1,59 @@
+/* The Network page's legend and filter bar, and the card that stands in for a view with nothing to draw. */
+.rn-traffic {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--ma-chrome-border);
+  color: var(--ma-text);
+  font-size: 12px;
+}
+.rn-traffic__kinds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.rn-traffic__text {
+  width: 260px;
+}
+
+/* A piece of the graph, so it keeps the graph's colours in a high contrast theme too. */
+.rn-traffic__sample {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 12px;
+  font-style: normal;
+  line-height: 1;
+  forced-color-adjust: none;
+}
+
+.rn-traffic-state {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  z-index: 4;
+  width: min(520px, calc(100% - 48px));
+  max-height: calc(100% - 48px);
+  overflow: auto;
+  transform: translateX(-50%);
+  border: 1px solid var(--ma-control-border);
+  border-radius: 12px;
+  background: var(--ma-surface);
+}
+
+.rn-traffic-problem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 6px 16px;
+  background: var(--ma-chrome);
+  color: var(--ma-bad);
+  font-size: 12px;
+}

@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import axe from "axe-core";
 import { _electron } from "playwright-core";
-import { VIEW_PAIRS, contrastRatio } from "../src/renderer/a11y/tokens.ts";
+import { contrastRatio, viewPairs } from "../src/renderer/a11y/tokens.ts";
 
 const require = createRequire(import.meta.url);
 // No trailing separator: Electron never gets past "Debugger attached" when its app folder ends in one.
@@ -105,7 +105,7 @@ function checkTokens() {
       }
     }
   }
-  for (const { name, front, back, minimum } of VIEW_PAIRS) {
+  for (const { name, front, back, minimum } of viewPairs(palette(css, "dark"))) {
     const ratio = contrastRatio(front, back);
     if (ratio < minimum) failures.push(`graph views: ${name} is ${ratio.toFixed(2)}:1, needs ${String(minimum)}:1`);
   }
@@ -154,6 +154,11 @@ const STATES = {
       await page.getByRole("tab", { name: view, exact: true }).click();
       await check(`/ ${view}`);
     }
+    const filter = page.getByRole("searchbox", { name: /^Filter by process/ });
+    await filter.fill("matches nothing");
+    await page.getByRole("button", { name: /^file sharing/ }).click();
+    await check("/ filtered to nothing");
+    await page.getByRole("button", { name: "Clear filter" }).first().click();
     await page.getByRole("button", { name: /^Tune/ }).click();
     await check("/ settings");
   },
@@ -168,6 +173,10 @@ const STATES = {
     }, JSON.stringify(REPORT));
     await page.locator(".rn-inv-host").first().waitFor();
     await check("/inventory report");
+    const search = page.getByRole("searchbox", { name: "Search devices" });
+    await search.fill("matches nothing");
+    await check("/inventory filtered to nothing");
+    await search.fill("");
     await page.locator(".rn-inv-host").first().click();
     await page.getByRole("dialog").waitFor();
     await check("/inventory device detail");

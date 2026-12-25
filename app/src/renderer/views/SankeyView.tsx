@@ -3,8 +3,8 @@ import { CATEGORY_CUE } from "../a11y/category";
 import { Pane } from "../a11y/panes";
 import { GRAPHIC_MIN_ALPHA } from "../a11y/tokens";
 import { useActiveOptions } from "../a11y/useActiveOptions";
-import { host } from "../host";
 import { EdgeDetail, edgeLabel } from "./EdgeDetail";
+import type { ViewProps } from "./trafficFilter";
 import { CATEGORY_COLOR, DEEPSEA, buildFlowGraph, type FlowBox, type FlowEdge } from "../graph-shared";
 
 const MAX_PROCESSES = 20;
@@ -20,9 +20,7 @@ interface Placed {
   y1: number;
 }
 
-export function SankeyView() {
-  const devices = host.useHostState("network.devices", []);
-  const connections = host.useHostState("network.connections", []);
+export function SankeyView({ devices, connections, empty }: ViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 900, h: 600 });
   const [selected, setSelected] = useState<FlowEdge | null>(null);
@@ -201,6 +199,7 @@ export function SankeyView() {
             ))}
           </svg>
         </div>
+        {ribbons.length === 0 ? empty : null}
       </Pane>
 
       {selected ? (

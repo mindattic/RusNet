@@ -163,7 +163,15 @@ export default defineContract({
       scanning: t.boolean(),
       lastScanAt: t.optional(t.string()),
       lastConnectionsAt: t.optional(t.string()),
-      error: t.optional(t.string()),
+      error: t.optional(t.string()).describe("Why the last scan failed, in words for the user."),
+      connectionsProblem: t
+        .optional(
+          t.object({
+            message: t.string().describe("In words for the user."),
+            refused: t.boolean().describe("Windows denied access, so administrator rights may be needed."),
+          }),
+        )
+        .describe("Why the last reading of the connections failed; network.connections still holds the one before."),
       elevated: t.boolean().describe("Whether this process is running with administrator rights."),
     }),
     "network.devices": t.array(Device),

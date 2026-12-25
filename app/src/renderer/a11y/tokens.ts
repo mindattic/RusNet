@@ -1,7 +1,6 @@
 /*
- * The graph views' colours and the contrast each pair must reach (WCAG 2.2 1.4.3 and 1.4.11). The kit's --ma-* tokens
- * colour everything else and are checked by npm run a11y; these are the app's own because a canvas can't read a CSS
- * variable. No imports, so a Node script can load the file and check VIEW_PAIRS.
+ * The graph views' colours and the contrast each pair must reach (WCAG 2.2 1.4.3 and 1.4.11). Traffic kinds are coloured
+ * by the kit's tokens; the ground, ink and nodes are the app's own. No imports, so npm run a11y can load the file.
  */
 
 export const TEXT_CONTRAST = 4.5;
@@ -14,12 +13,22 @@ export const DEEPSEA = {
   abyssGlow: "#0a1018",
   cyan: "#2be9c8",
   amber: "#ffb86b",
-  coral: "#ff6b6b",
-  violet: "#b48cff",
-  steel: "#6ba3ff",
   slate: "#8a94a6",
   ink: "#eef2f6",
   inkDim: "#90a0ad",
+} as const;
+
+/**
+ * The one list of traffic colours: each kind's kit token, --ma-<name>. The graphs are dark in every theme, so they take
+ * the dark theme's value of it, and so does the legend, which must look like the graph.
+ */
+export const TRAFFIC_TOKENS = {
+  web: "muted",
+  smb: "warn",
+  rdp: "other",
+  print: "bad",
+  db: "link",
+  control: "good",
 } as const;
 
 /** The least opacity at which every category colour still reaches GRAPHIC_CONTRAST on the views' background. */
@@ -56,19 +65,30 @@ export function blend(front: string, back: string, alpha: number): string {
     .join("")}`;
 }
 
-const HUES = ["cyan", "amber", "coral", "violet", "steel", "slate"] as const;
-
-/** Every foreground the views draw on their background, with the ratio it must reach. */
-export const VIEW_PAIRS: readonly { name: string; front: string; back: string; minimum: number }[] = [
-  { name: "ink text", front: DEEPSEA.ink, back: DEEPSEA.abyssGlow, minimum: TEXT_CONTRAST },
-  { name: "dim text and control borders", front: DEEPSEA.inkDim, back: DEEPSEA.abyssGlow, minimum: TEXT_CONTRAST },
-  ...HUES.flatMap((hue) => [
-    { name: `${hue} text`, front: DEEPSEA[hue], back: DEEPSEA.abyssGlow, minimum: TEXT_CONTRAST },
-    {
-      name: `${hue} mark at the least opacity`,
-      front: blend(DEEPSEA[hue], DEEPSEA.abyssGlow, GRAPHIC_MIN_ALPHA),
-      back: DEEPSEA.abyssGlow,
-      minimum: GRAPHIC_CONTRAST,
-    },
-  ]),
-];
+/**
+ * Every foreground the views draw on their background, with the ratio it must reach. `palette` is the kit's dark theme by
+ * token name, without --ma-.
+ */
+export function viewPairs(
+  palette: Readonly<Record<string, string>>,
+): { name: string; front: string; back: string; minimum: number }[] {
+  const { abyssGlow, ink, inkDim, cyan, amber, slate } = DEEPSEA;
+  const traffic = Object.entries(TRAFFIC_TOKENS).map(([kind, token]): [string, string] => {
+    const color = palette[token];
+    if (!color) throw new Error(`The dark theme has no --ma-${token}.`);
+    return [`${kind} traffic`, color];
+  });
+  return [
+    { name: "ink text", front: ink, back: abyssGlow, minimum: TEXT_CONTRAST },
+    { name: "dim text and control borders", front: inkDim, back: abyssGlow, minimum: TEXT_CONTRAST },
+    ...[...Object.entries({ cyan, amber, slate }), ...traffic].flatMap(([name, front]) => [
+      { name: `${name} text`, front, back: abyssGlow, minimum: TEXT_CONTRAST },
+      {
+        name: `${name} mark at the least opacity`,
+        front: blend(front, abyssGlow, GRAPHIC_MIN_ALPHA),
+        back: abyssGlow,
+        minimum: GRAPHIC_CONTRAST,
+      },
+    ]),
+  ];
+}
