@@ -3,16 +3,15 @@
 How RusNet captures, stores, dissects and shows packets, and where the code for each part goes. Every RN-T57 task builds
 on this. Where a ticket's text differs from this file (several still say `worker_thread`), this file wins.
 
-**Built** means the code is on main. **RN-T65** marks the capture worker's own code, written but not on main when this
-was written (2026-12-25). **Planned** means the design is decided and no code exists. Paths starting with `src/` or
+**Built** means the code is on main. **Planned** means the design is decided and no code exists. Paths starting with `src/` or
 `contract/` are under `app/`.
 
 | | Built | Not built yet |
 |---|---|---|
-| 1. Engine | | The worker, listing interfaces (RN-T65); live capture (RN-T215, then RN-T72 and RN-T73) |
+| 1. Engine | The worker, its supervision, listing interfaces | Live capture (RN-T215, then RN-T72 and RN-T73) |
 | 2. Files | Reading and writing pcap and pcapng | gzip, comments, ring buffers |
 | 3. Frame store | The on-disk index; rows and frames on demand | Marks, filter results, sorting |
-| 4. Messages | The store's row and frame requests | The worker's link to main (RN-T65), the window's port (RN-T216), filters, stats, analyzer events |
+| 4. Messages | The store's row and frame requests, the worker's link to main | The window's port (RN-T216), filters, stats, analyzer events |
 | 5. Dissectors | Dispatch, bounds checks, plain-data fallback | Named fields, heuristics, masking (RN-T217); reassembly; every protocol |
 | 6. Analyzers | The type and the registry | Running them, storage |
 | 7. Layout | The registries and the Capture page shell | |
@@ -85,22 +84,24 @@ offers a way to transmit (section 9).
 where the adapter and Npcap allow it, and a BPF filter. `pcap_compile` checks the filter before capture starts, and the
 user sees its message.
 
-**Supervision** (RN-T65, `src/main/handlers/capture.ts`). Main starts the worker with the app and restarts it when it
+**Supervision** (`src/main/handlers/capture.ts`). Main starts the worker with the app and restarts it when it
 exits, doubling the wait each time. After `workerMaxExits` exits within `workerExitWindowMs` it stays down, with status
 `failed`, until the user restarts it. These numbers are in `capture.json` in the user-data folder.
 
-**When capture isn't possible** (RN-T65). The worker still runs, so files can be read, and `capture.worker` carries a
+**When capture isn't possible.** The worker still runs, so files can be read, and `capture.worker` carries a
 message for the user. `cap` links to `System32\wpcap.dll`, so Npcap must be installed in WinPcap API-compatible mode;
 the message tells "not installed" from "installed without that mode". The packaged exe always asks for elevation. In a
 development run without it, RN-T72 shows the error that opening the interface gives.
 
-**Packaging** (RN-T65). `cap` is the app's only runtime dependency. electron-builder rebuilds it for the app's Electron
+**Packaging.** `cap` is the app's only runtime dependency. electron-builder rebuilds it for the app's Electron
 version and leaves it outside the asar, because a native module can't load from inside one. `run.ps1` deploys the
-result.
+result. `npm install` and `npm ci` compile `cap` too, so they need Python and Visual Studio's C++ tools.
 
 **Spike, 2026-12-25:** `cap` 0.2.1, built for Electron 45.4.1 (ABI 150), loaded in a `utilityProcess` and listed 12
-devices, and did so again in a second process after the first was killed. This was the unpackaged Electron; no device was
-opened. The packaged app is RN-T65's to prove.
+devices, and did so again in a second process after the first was killed. No device was opened. RN-T65 then
+repeated it with the kit's release output, built in a scratch folder and not deployed: the packaged app showed the worker
+ready with 12 interfaces, restarted it after each of four kills, gave up at the fifth, and started it again on request. A
+dissector dropped into `src/capture/dissectors/` ran in the bundled worker.
 
 **Target: 100,000 packets/s sustained to disk, with the UI never blocked.** Nothing has measured this. RN-T72 measures
 it in the packaged app and reports the drops. The design serves it by writing through a buffer, dissecting only what is
@@ -166,8 +167,8 @@ and the worker.** The contract suits small state that is replaced whole. Rows ar
 
 | Path | Carries | Types |
 |---|---|---|
-| Renderer and main | Worker status, interfaces, actions | `contract/capture.ts` (RN-T65) |
-| Main and worker | `interfaces`, `attach`, `store.open`, `store.close`, and events | `src/capture/messages.ts` (RN-T65) |
+| Renderer and main | Worker status, interfaces, actions | `contract/capture.ts` (built) |
+| Main and worker | `interfaces`, `attach`, `store.open`, `store.close`, and events | `src/capture/messages.ts` (built) |
 | Renderer and worker | `rows`, `cancel`, `frame`, and replies | `src/capture/store/messages.ts` (built) |
 
 Nobody hands the window its port yet (RN-T216). Main will create the channel, send one end to the worker with `attach`
@@ -326,7 +327,7 @@ its own types: the feature calls `createHostHooks(part)`, and the handler types 
 **The selection bus** (`src/renderer/capture/selection.ts`) is how panes follow each other. Publish with
 `selection.selectFrame`, `selectField` or `selectBytes`; follow with `useCaptureSelection()`.
 
-**The capture worker** takes its modules from `src/capture/registry.ts`: `dissectors` in RN-T65. Nothing uses
+**The capture worker** takes its modules from `src/capture/registry.ts`: `dissectors` so far. Nothing uses
 `analyzers` or `filterFunctions` yet.
 
 Files a feature never edits: `contract.ts`, `contract/index.ts`, `src/main/index.ts`, `src/main/loadHandlers.ts`,

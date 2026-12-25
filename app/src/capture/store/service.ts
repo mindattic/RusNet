@@ -9,7 +9,7 @@ import type { StoreEvent, StoreReply } from "./messages";
 import { resolveStoreSettings, type StoreSettings } from "./settings";
 import type { FrameToWrite, InterfaceToWrite } from "./writer";
 
-/** The part of a worker_threads MessagePort the service uses. */
+/** The part of a MessagePort the service uses; worker.ts makes one of Electron's MessagePortMain. */
 export interface StorePort {
   postMessage(message: StoreEvent | StoreReply, transfer?: ArrayBuffer[]): void;
   on(event: "message", listener: (message: unknown) => void): unknown;

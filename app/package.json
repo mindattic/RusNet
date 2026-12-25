@@ -12,7 +12,11 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.json",
     "lint": "eslint .",
     "a11y": "node scripts/a11y.mjs",
+    "postinstall": "electron-builder install-app-deps",
     "format": "prettier --write ."
+  },
+  "dependencies": {
+    "cap": "0.2.1"
   },
   "devDependencies": {
     "@mindattic/electron-bridge": "file:kit/mindattic-electron-bridge-1.0.0.tgz",
