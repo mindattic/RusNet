@@ -2,7 +2,9 @@
 
 Scan the network you administer and get back everything it will tell you: every reachable device,
 what each one is, and how they connect - as a standardized JSON map **and** a single self-contained
-interactive HTML page you can open anywhere, with light/dark (sun/moon) themes.
+interactive HTML page you can open anywhere, with light/dark (sun/moon) themes. RusNet is also becoming a homebrew
+Wireshark: passive capture and analysis of that network's traffic, in an interface that works by keyboard and
+screen reader.
 
 [![Stack](https://img.shields.io/badge/stack-Python%20%2B%20Electron%20%2B%20HTML%2FCSS%2FJS-blue)](#layout)
 [![Deps](https://img.shields.io/badge/core-stdlib%20only-brightgreen)](#requirements)
@@ -13,9 +15,10 @@ RusNet is one suite: the **RusNet app** (Electron) for scanning, live connection
 **Python CLI** that does the scanning (`rusnet scan|report|viewer`); and the **HTML export**, a single
 shareable file anyone can open in a browser. One install holds all three.
 
-RusNet is a home/office **network-inventory** tool in the spirit of Fing or Angry IP Scanner. It is
-for networks you own or are authorised to assess. It uses only standard, benign discovery - it does
-not attempt to log in to, exploit, or evade anything.
+RusNet pairs a home/office **network inventory**, in the spirit of Fing or Angry IP Scanner, with
+**packet capture and analysis**, in the spirit of Wireshark. It is for networks you administer. Discovery is
+standard and benign, and capture is passive: RusNet does not log in to, exploit, intercept, spoof, inject into or
+evade anything, does not extract credentials, and does not decrypt other people's traffic.
 
 ## Scope
 
@@ -36,6 +39,23 @@ The complete product, built or not, is written down in [SPEC.md](SPEC.md): every
 
 The JSON is the interchange format: **any RusNet viewer loads any RusNet JSON**. Send someone a
 `.json` and they can render the whole report themselves.
+
+## Capture and analysis (being built)
+
+The app's Capture page is laid out, but **you can't capture or open packets yet**. On main today are the part that
+reads, writes and indexes pcap and pcapng files, and the registries that new features plug into.
+
+The plan is live capture through Npcap, protocol dissectors, Wireshark-style display filters, follow streams and
+statistics, then what Wireshark doesn't do: traffic by device and program, alerts on change, and privacy, DNS and
+latency reports. [SPEC.md](SPEC.md) (E6) lists every feature and marks what is built.
+
+Capture runs in the app, in a native addon with RusNet's own TypeScript dissectors. Python stays the device scanner.
+To add a protocol, pane or report, read [How to add a feature](ARCHITECTURE-CAPTURE.md#how-to-add-a-feature).
+
+## Accessibility
+
+The app is held to WCAG 2.2 AA. F6 moves between panes, the views work by keyboard, and a Motion setting stills the
+animation. `npm run a11y` in `app\` checks lint rules, colour contrast and every page with axe-core.
 
 ## Install
 
@@ -105,7 +125,11 @@ rusnet/
   data/oui.csv          bundled MAC-vendor prefixes (drop oui-full.txt for the full IEEE set)
   assets/               the viewer (rusnet-viewer.css/js) + vendored MindAttic.Components
 app/                    the RusNet app: Electron on the MindAttic kit (src/main, src/preload, src/renderer)
+  src/capture/          the capture engine: frame store, dissection
+  src/renderer/features/  one folder per capture feature
+  src/renderer/a11y/    keyboard, ARIA and contrast patterns
 docs/SCHEMA.md          the report JSON format (v1)
+docs/ARCHITECTURE-CAPTURE.md  how capture is built and how to add to it
 tests/                  stdlib unittest suite
 ```
 
@@ -129,11 +153,12 @@ python -m unittest discover -s tests          # Python core
 
 ## Responsible use
 
-Only scan networks you own or have explicit permission to assess. RusNet is built for inventory and
-visibility, not intrusion: no authentication attempts, no exploitation, no evasion.
+Only scan or capture on networks you administer or have explicit permission to assess. RusNet is built for
+visibility, not intrusion: no authentication attempts, exploitation, man-in-the-middle, spoofing, injection,
+credential extraction or cracking, evasion, or decryption of others' traffic.
 
 ## Status
 
-1.0.0 - working end to end: live scan, JSON map, self-contained report. One suite since RN-T49: the
+1.0.0 - working end to end: live scan, JSON map, self-contained report. Capture is being built. One suite since RN-T49: the
 RusNet app replaces the retired .NET WebView2 and pywebview viewers.
 Versioning: N.0.0, N incrementing by one each release.

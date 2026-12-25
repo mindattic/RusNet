@@ -5,7 +5,7 @@
 **[&#9654; Watch the tour and see screenshots on mindattic.com](https://mindattic.com/projects/rusnet/)**
 <!-- /mindattic:showcase -->
 
-Local-network inventory scanner: maps the network you administer to a standardized JSON file and a self-contained interactive HTML report (Python core + .NET WebView2 viewer).
+See the network you administer: a scanner that maps every device to a standardized JSON file and a self-contained interactive HTML report, with passive packet capture and analysis being built into the app (Electron app + Python discovery core).
 
 ## [Read the documentation &rarr;](https://mindattic.com/wiki/docs/index.php?title=RusNet)
 
