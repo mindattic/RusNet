@@ -1,0 +1,45 @@
+/* Fixed widths, so the status bar doesn't shift with every reading. */
+.rn-speed__name {
+  max-width: 16ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rn-speed__rate {
+  min-width: 11ch;
+  font-variant-numeric: tabular-nums;
+}
+.rn-speed__line {
+  flex: none;
+  width: 72px;
+}
+
+.rn-speed-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.rn-speed-table caption {
+  padding: 8px 0;
+  font-weight: 700;
+  text-align: start;
+}
+.rn-speed-table th,
+.rn-speed-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--ma-chrome-border);
+  text-align: start;
+  font-variant-numeric: tabular-nums;
+}
+.rn-speed-table tbody th {
+  font-weight: 400;
+}
+.rn-speed-table td {
+  white-space: nowrap;
+}
+.rn-speed-table__what {
+  display: block;
+  color: var(--ma-muted);
+}
+
+.rn-speed-unsaved:empty {
+  display: none;
+}

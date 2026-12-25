@@ -298,6 +298,10 @@ Every page and pane follows the accessibility layer (`src/renderer/a11y/index.ts
   worker isn't part of this. `jsonFile` replaces a file in one step and keeps a damaged one under another name.
 - **Only hardware adapters count toward the cap** unless the user chooses otherwise, because VPN and virtual adapters
   carry traffic that a hardware adapter counts too.
+- **The status bar's speed** (RN-T160, `features/throughput-meter/`) asks the same reader every `intervalMs`, only while a
+  window can be seen. `src/main/throughputRates.ts` turns the totals into speeds: an adapter that appears, returns or
+  restarts its counters begins again, with no spike. Alt+R reads the speed out; nothing else speaks it. Its settings are
+  in `throughput.json`.
 
 The ledger keeps days, not hours. The heatmap (RN-T164) has to add hours to it.
 
