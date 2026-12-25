@@ -310,6 +310,24 @@ Every page and pane follows the accessibility layer (`src/renderer/a11y/index.ts
   clock shows them: the one that repeats when summer time ends is one entry, and the one that is skipped has none.
   `usageHeatmap` adds them up by day of the week for the Usage heatmap page (`features/usage-heatmap/`).
 
+### Gateway and ISP monitor
+
+`src/main/gatewayMonitor/` and `features/gateway-monitor/` ping the gateway, the first ISP hop and the resolver (RN-T208).
+It is off until the user turns it on, and needs no capture and no administrator.
+
+- **`pinger`** keeps one hidden PowerShell while the monitor is on, so a ping starts no process. It uses .NET's `Ping`, which
+  is Windows' own ICMP call. One 32-byte ping goes to each target per round, and rounds are at least 5 seconds apart.
+- **`path`** picks the gateway of a hardware adapter (a VPN's is listed, never pinged) and says what the resolver is. The trace
+  sends one ping at a time from hop 2 on, until a hop outside the private ranges says who it is. Where the resolver can't
+  show the way out it is addressed to 192.0.2.1 or 2001:db8::1, which nobody has. A new trace is made when the network
+  changes, when the hop goes quiet, and before an ISP outage is logged that no other target can confirm.
+- **`judge`** is pure and decides what failed. A target that never replied can't fail, a reply from further on clears the nearer
+  parts, and a loss behind a nearer loss isn't counted. `unclear` is logged when no target in between can tell.
+- **`monitor`** runs the rounds. Sleep, a closed app, a turned-off adapter and a PC without a connection are pauses in
+  the history, not outages.
+- **The files** are `gateway-monitor.json` (settings; the rarer ones can only be changed there) and
+  `gateway-monitor-history.json`: rounds of the last hour, sums of 5 minutes for `keepDays`, outages and pauses.
+
 ## 9. Safety canon
 
 RN-LAW-1 (`docs/BIBLE.md`) is the law. For capture code it means:

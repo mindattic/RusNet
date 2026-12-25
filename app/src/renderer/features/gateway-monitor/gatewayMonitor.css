@@ -1,0 +1,152 @@
+/* The Gateway and ISP page's own layout; the kit's tokens colour it. */
+.rn-gw-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--ma-chrome-border);
+  background: var(--ma-chrome);
+  color: var(--ma-text);
+}
+.rn-gw-space {
+  flex: 1;
+}
+.rn-gw-muted {
+  color: var(--ma-muted);
+}
+.rn-gw {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 20px 32px;
+  color: var(--ma-text);
+  font-size: 13px;
+}
+.rn-gw h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.rn-gw p,
+.rn-gw ul {
+  max-width: 80ch;
+  margin: 8px 0;
+}
+.rn-gw ul {
+  padding-inline-start: 20px;
+}
+.rn-gw section {
+  margin-bottom: 28px;
+}
+.rn-gw .rn-gw-problem {
+  padding: 8px 12px;
+  border: 1px solid var(--ma-warn);
+  border-radius: 8px;
+}
+.rn-gw .rn-gw-state {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.rn-gw-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.rn-gw-table th,
+.rn-gw-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--ma-chrome-border);
+  text-align: start;
+  font-variant-numeric: tabular-nums;
+}
+.rn-gw-table thead th {
+  color: var(--ma-muted);
+}
+.rn-gw-table tbody th {
+  font-weight: 400;
+}
+.rn-gw-details > summary {
+  min-height: 24px;
+  line-height: 24px;
+  cursor: pointer;
+}
+.rn-gw-details > summary:focus-visible {
+  outline: var(--ma-focus-ring);
+}
+
+.rn-gw .rn-gw-range {
+  width: 200px;
+}
+.rn-gw-chart .rn-gw-readout {
+  min-height: 1.5em;
+  max-width: none;
+  font-variant-numeric: tabular-nums;
+}
+.rn-gw-row {
+  margin: 0 0 14px;
+}
+.rn-gw-row figcaption {
+  margin-bottom: 4px;
+}
+.rn-gw-plot {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 8px;
+}
+.rn-gw-plot > svg {
+  display: block;
+  width: 100%;
+  height: 92px;
+}
+/* The labels stand at the lines they name: the top, the zero and the loss bars. */
+.rn-gw-scale {
+  position: relative;
+  color: var(--ma-muted);
+  font-size: 11px;
+  line-height: 12px;
+  text-align: end;
+}
+.rn-gw-scale > span {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 0;
+}
+.rn-gw-scale > span:nth-child(2) {
+  top: 54px;
+}
+.rn-gw-scale > span:nth-child(3) {
+  top: 76px;
+}
+.rn-gw-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-inline-start: 80px;
+  color: var(--ma-muted);
+  font-size: 11px;
+}
+.rn-gw-line,
+.rn-gw-grid,
+.rn-gw-cursor {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+.rn-gw-line {
+  stroke: var(--ma-link);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rn-gw-grid {
+  stroke: var(--ma-chart-grid);
+  stroke-width: 1;
+}
+.rn-gw-cursor {
+  stroke: var(--ma-text);
+  stroke-width: 1;
+}
+.rn-gw-loss {
+  fill: var(--ma-bad);
+}
+.rn-gw-outage {
+  fill: var(--ma-bad);
+  opacity: 0.18;
+}
