@@ -245,7 +245,7 @@ and the context grows to offer:
 - **`name`:** a name learned for an address. A name provider in the renderer reads them.
 - **`alert`:** see section 8.
 
-**What outlives a capture** (baselines, known devices, usage) goes in one `node:sqlite` database, `analysis.sqlite` in
+**What outlives a capture** (baselines, known devices) goes in one `node:sqlite` database, `analysis.sqlite` in
 the user-data folder, which only the worker opens. Each analyzer's tables start with its name. Electron 45.4.1 includes
 `node:sqlite`, so this adds no second native module. Packet contents are never stored there.
 
@@ -283,6 +283,23 @@ app/
 | Device identity | Main holds the current scan as `report.current`. A name provider reads that state (RN-T146). Main also sends the hosts to the worker when it is ready and when they change | State built, the rest planned |
 
 Every page and pane follows the accessibility layer (`src/renderer/a11y/index.ts`, RN-LAW-6).
+
+### Usage without a capture
+
+`src/main/usage/` measures this PC's traffic from Windows' own counters (RN-T162). It runs in main and needs no capture.
+
+- **`adapterCounters`** is the app's one reader. `read()` gives every adapter's 64-bit totals, and `offPeriods(since)`
+  when the PC was off or asleep, from the System event log. One hidden PowerShell answers every request. It ends after
+  90 seconds without one, so reading each second starts no new process and slow polling keeps none.
+- **`usageLedger`** is pure. `measure` compares two readings, and `record` adds the result to a local day. Traffic it
+  can't place on one day is kept as a span of days. A counter that restarted, and time nobody measured, are marked and
+  never filled in.
+- **The files** are `usage-ledger.json` and `data-cap.json` in the user-data folder, not `analysis.sqlite`, because the
+  worker isn't part of this. `jsonFile` replaces a file in one step and keeps a damaged one under another name.
+- **Only hardware adapters count toward the cap** unless the user chooses otherwise, because VPN and virtual adapters
+  carry traffic that a hardware adapter counts too.
+
+The ledger keeps days, not hours. The heatmap (RN-T164) has to add hours to it.
 
 ## 9. Safety canon
 

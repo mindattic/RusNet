@@ -1,0 +1,101 @@
+/* The Data cap page's own layout; the kit's tokens colour it. */
+.rn-cap-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--ma-chrome-border);
+  background: var(--ma-chrome);
+  color: var(--ma-text);
+}
+.rn-cap-gap {
+  flex: 1;
+}
+.rn-cap-muted {
+  color: var(--ma-muted);
+}
+.rn-cap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 20px 32px;
+  color: var(--ma-text);
+  font-size: 13px;
+}
+.rn-cap h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.rn-cap p {
+  max-width: 80ch;
+  margin: 8px 0;
+}
+.rn-cap p:empty {
+  display: none;
+}
+.rn-cap section {
+  margin-bottom: 28px;
+}
+.rn-cap .rn-cap-problem {
+  padding: 8px 12px;
+  border: 1px solid var(--ma-warn);
+  border-radius: 8px;
+}
+.rn-cap .rn-cap-used {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.rn-cap-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.rn-cap-table th,
+.rn-cap-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--ma-chrome-border);
+  text-align: start;
+  font-variant-numeric: tabular-nums;
+}
+.rn-cap-table thead > tr > * {
+  color: var(--ma-muted);
+}
+.rn-cap-table tbody th {
+  font-weight: 400;
+}
+.rn-cap-table th > .rn-cap-muted {
+  display: block;
+}
+.rn-cap-table [data-align="end"] {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.rn-cap-day__chart {
+  width: 30%;
+}
+.rn-cap-day__bars {
+  display: flex;
+  gap: 2px;
+}
+.rn-cap-day__bar {
+  height: 12px;
+}
+.rn-cap-day__key {
+  white-space: nowrap;
+}
+.rn-cap-day__key .rn-cap-day__bar {
+  display: inline-block;
+  width: 12px;
+}
+.rn-cap-day__bar.is-received {
+  background: var(--ma-link);
+}
+/* Outlined as well as another colour, so the two don't depend on colour. */
+.rn-cap-day__bar.is-sent {
+  box-sizing: border-box;
+  border: 2px solid var(--ma-warn);
+}
+.rn-cap-day__bars .is-sent[style*="width: 0%"] {
+  border: 0;
+}
