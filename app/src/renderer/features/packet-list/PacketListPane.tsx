@@ -1,8 +1,12 @@
-import { EmptyState } from "@mindattic/electron-react";
+import { EmptyState, createHostHooks } from "@mindattic/electron-react";
+import contract from "../../../../contract/captureFiles";
 import { columns } from "../../capture/registry";
 
-/** The packet list's header, one cell for each registered column. No capture can be opened yet, so it has no rows. */
+const host = createHostHooks(contract);
+
+/** The packet list's header, one cell for each registered column. The rows themselves come with RN-T82. */
 export function PacketListPane() {
+  const file = host.useHostState("capture.file");
   return (
     <>
       <table className="rn-packets">
@@ -16,7 +20,14 @@ export function PacketListPane() {
           </tr>
         </thead>
       </table>
-      <EmptyState title="No packets" />
+      {file ? (
+        <EmptyState
+          title={`${file.name}: ${file.frames.toLocaleString()} ${file.frames === 1 ? "packet" : "packets"}`}
+          description="The capture is open, but this version can't list its packets yet."
+        />
+      ) : (
+        <EmptyState title="No capture open" description="Choose File > Open, or drop a capture file on the window." />
+      )}
     </>
   );
 }

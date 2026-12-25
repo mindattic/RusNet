@@ -5,11 +5,15 @@ export const SHORTCUTS = {
   summary: "Alt+S",
   help: "Ctrl+/",
   pinLayout: "Alt+P",
+  openCapture: "Ctrl+O",
+  openRecentCapture: "Ctrl+Shift+O",
 } as const;
 
 export const SHORTCUT_HELP: readonly { keys: string; does: string }[] = [
   { keys: SHORTCUTS.nextPane, does: "Go to the next pane" },
   { keys: SHORTCUTS.previousPane, does: "Go to the previous pane" },
+  { keys: SHORTCUTS.openCapture, does: "Open a capture file" },
+  { keys: SHORTCUTS.openRecentCapture, does: "Open a capture file you opened before" },
   { keys: "Tab / Shift+Tab", does: "Move between the controls of a pane" },
   { keys: SHORTCUTS.summary, does: "Read out a summary of this page" },
   { keys: SHORTCUTS.help, does: "Show this list" },

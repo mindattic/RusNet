@@ -94,9 +94,12 @@ export function InventoryPage() {
   };
 
   const onDrop = (event: DragEvent<HTMLDivElement>) => {
+    // The open-capture feature takes capture files, wherever they are dropped.
+    const taken = event.isDefaultPrevented();
     event.preventDefault();
     dragDepth.current = 0;
     setDragging(false);
+    if (taken) return;
     const file = event.dataTransfer.files[0];
     if (!file) return;
     void loadFile({ name: file.name, path: shell.pathForFile?.(file), file });

@@ -9,7 +9,7 @@ on this. Where a ticket's text differs from this file (several still say `worker
 | | Built | Not built yet |
 |---|---|---|
 | 1. Engine | The worker, its supervision, listing interfaces | Live capture (RN-T215, then RN-T72 and RN-T73) |
-| 2. Files | Reading and writing pcap and pcapng | gzip, comments, ring buffers |
+| 2. Files | Opening pcap and pcapng, gzip'd or not; writing both | Saving, comments, ring buffers |
 | 3. Frame store | The on-disk index; rows and frames on demand | Marks, filter results, sorting |
 | 4. Messages | The store's row and frame requests, the worker's link to main | The window's port (RN-T216), filters, stats, analyzer events |
 | 5. Dissectors | Dispatch, bounds checks, plain-data fallback | Named fields, heuristics, masking (RN-T217); reassembly; every protocol |
@@ -117,12 +117,18 @@ Built:
 - **Reading:** pcap in both byte orders, with microsecond or nanosecond time, and the old patched-libpcap header. pcapng
   with several sections and interfaces, each interface with its own link type and clock. A truncated or damaged file
   keeps the frames before the problem, and `store.done` carries the reason and the file position.
+- **Opening** (`contract/captureFiles.ts`, `src/main/handlers/captureFiles.ts`, `features/open-capture/`): File > Open,
+  File > Open Recent, or a file dropped on the window. One capture is open at a time, and the one before stays until the
+  next has opened. The status bar shows progress with a Cancel button. The window may name any path, but only the worker
+  reads it, and it refuses whatever isn't a capture. Main refuses device paths.
+- **gzip:** unpacked as a stream to a temporary file, which is then opened, because the index needs positions it can
+  seek to. `maxUnpackedBytes` caps what a file may grow to, and `minFreeDiskBytes` is left free on the disk. A damaged or
+  cut-off file keeps the packets before the problem. The copy is deleted when the capture closes, or at the next start
+  if RusNet ended first.
 - **Writing:** pcapng with several interfaces and nanosecond time; pcap with one link type.
 
 Planned:
 
-- **gzip (RN-T76):** unpacked as a stream to a temporary file, which is then opened, because the index needs positions
-  it can seek to. Today the reader refuses gzip.
 - **Comments (RN-T88, RN-T77):** a flag in the index marks a frame that has one, and the text is read from the file on
   demand. Saving as pcapng writes packet and section comments. pcap can't hold them, so saving as pcap warns first.
 - **Ring buffers (RN-T74):** each file is a complete pcapng and a store of its own. The live view follows the newest,
@@ -167,8 +173,8 @@ and the worker.** The contract suits small state that is replaced whole. Rows ar
 
 | Path | Carries | Types |
 |---|---|---|
-| Renderer and main | Worker status, interfaces, actions | `contract/capture.ts` (built) |
-| Main and worker | `interfaces`, `attach`, `store.open`, `store.close`, and events | `src/capture/messages.ts` (built) |
+| Renderer and main | Worker status, interfaces, the open file, actions | `contract/capture.ts`, `contract/captureFiles.ts` (built) |
+| Main and worker | `interfaces`, `attach`, `store.open`, `store.cancel`, `store.close`, and events | `src/capture/messages.ts` (built) |
 | Renderer and worker | `rows`, `cancel`, `frame`, and replies | `src/capture/store/messages.ts` (built) |
 
 Nobody hands the window its port yet (RN-T216). Main will create the channel, send one end to the worker with `attach`

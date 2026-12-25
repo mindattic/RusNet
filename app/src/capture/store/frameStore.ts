@@ -1,4 +1,4 @@
-import { closeSync, fstatSync, openSync, readSync } from "node:fs";
+import { closeSync, fstatSync, openSync, readSync, rmSync } from "node:fs";
 import type { Dispatcher } from "../dissect/dispatcher";
 import type { FrameMeta } from "../dissect/dissector";
 import { FileWindow } from "./fileWindow";
@@ -14,6 +14,13 @@ export interface StoreOptions {
   dispatcher: Dispatcher;
   /** Where the temporary index goes; the file must not exist yet. */
   indexPath: string;
+}
+
+/** Where a compressed capture was unpacked to. The store deletes that file when it closes. */
+export interface Unpacked {
+  path: string;
+  /** Why only part of it could be unpacked. */
+  issue?: CaptureIssue;
 }
 
 /**
@@ -32,13 +39,17 @@ export class FrameStore {
     private readonly interfaces: CaptureInterface[],
     private readonly options: StoreOptions,
     private readonly source: { scanner: CaptureScanner; bytes: number } | { writer: PcapngWriter },
+    private readonly unpacked?: Unpacked,
   ) {
     this.rowWindow = new FileWindow(fd, 0, options.settings.rowReadBytes);
   }
 
-  /** Opens a pcap or pcapng file. Nothing is indexed until indexSome() is called. */
-  static open(path: string, options: StoreOptions): FrameStore {
-    const fd = openSync(path, "r");
+  /**
+   * Opens a pcap or pcapng file. Nothing is indexed until indexSome() is called. With `unpacked`, the frames come from
+   * that file and `path` is the compressed one it was made from; when this throws, the caller still owns `unpacked`.
+   */
+  static open(path: string, options: StoreOptions, unpacked?: Unpacked): FrameStore {
+    const fd = openSync(unpacked?.path ?? path, "r");
     let index: FrameIndex | undefined;
     try {
       const stat = fstatSync(fd);
@@ -48,7 +59,8 @@ export class FrameStore {
       const interfaces: CaptureInterface[] = [];
       const window = new FileWindow(fd, stat.size, settings.readChunkBytes);
       const scanner = new CaptureScanner(window, index, interfaces, settings);
-      return new FrameStore(path, scanner.format, fd, index, interfaces, options, { scanner, bytes: stat.size });
+      const source = { scanner, bytes: stat.size };
+      return new FrameStore(path, scanner.format, fd, index, interfaces, options, source, unpacked);
     } catch (error) {
       index?.close();
       closeSync(fd);
@@ -90,7 +102,7 @@ export class FrameStore {
   }
 
   get issue(): CaptureIssue | undefined {
-    return "scanner" in this.source ? this.source.scanner.issue : undefined;
+    return this.unpacked?.issue ?? ("scanner" in this.source ? this.source.scanner.issue : undefined);
   }
 
   get skippedBlocks(): number {
@@ -144,7 +156,7 @@ export class FrameStore {
     return { row: rowOf(meta, summary), tree, bytes, bytesOmitted: record.capturedLength - length };
   }
 
-  /** Closes the files and deletes the index. The capture file stays. */
+  /** Closes the files and deletes the index and the unpacked copy. The capture file stays. */
   close(): void {
     if (this.closed) return;
     this.closed = true;
@@ -153,6 +165,7 @@ export class FrameStore {
     } finally {
       closeSync(this.fd);
       this.index.close();
+      if (this.unpacked) rmSync(this.unpacked.path, { force: true });
     }
   }
 

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-// The numbers that decide when the capture worker is restarted: [default, smallest, largest]. The user's own values
+// The main process's capture numbers: [default, smallest, largest]. The user's own values
 // live in capture.json in the app's user-data folder, beside the frame store's (src/capture/store/settings.ts).
 const RANGES = {
   /** Wait before the first restart; it doubles with every further exit in the window. */
@@ -11,6 +11,8 @@ const RANGES = {
   workerExitWindowMs: [60_000, 1000, 3_600_000],
   /** Longest a new worker may take to report ready before it is stopped, which counts as an exit. */
   workerReadyTimeoutMs: [15_000, 1000, 300_000],
+  /** Capture files remembered for File > Open Recent; 0 remembers none. */
+  recentCaptures: [10, 0, 50],
 } as const satisfies Record<string, readonly [number, number, number]>;
 
 export type CaptureSettings = { [K in keyof typeof RANGES]: number };

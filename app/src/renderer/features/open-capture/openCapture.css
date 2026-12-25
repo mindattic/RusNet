@@ -1,0 +1,19 @@
+.rn-open__bar {
+  width: 320px;
+}
+.rn-open__recent {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rn-open__recent button {
+  width: 100%;
+  justify-content: start;
+  text-align: start;
+}
+.rn-open__folder {
+  color: var(--ma-muted);
+  overflow-wrap: anywhere;
+}

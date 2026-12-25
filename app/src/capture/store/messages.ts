@@ -14,10 +14,15 @@ export interface FrameRow extends FrameSummary {
 
 /** Main to worker. Opening and closing are only possible here, so a renderer's port can't name a file to open. */
 export type StoreControl =
-  { type: "store.open"; id: number; path: string } | { type: "store.close"; id: number; storeId: number };
+  | { type: "store.open"; id: number; path: string }
+  /** Gives up the "store.open" with this id while its file is unpacked; that open then ends in a "store.error". */
+  | { type: "store.cancel"; id: number }
+  | { type: "store.close"; id: number; storeId: number };
 
 /** Worker to main, and to every attached port. */
 export type StoreEvent =
+  /** A gzip'd file is being unpacked, before it is opened. `bytesDone` and `bytesTotal` count compressed bytes. */
+  | { type: "store.unpacking"; id?: number; bytesDone: number; bytesTotal: number }
   | { type: "store.opened"; id?: number; storeId: number; path: string; format: CaptureFormat; fileBytes: number }
   | { type: "store.progress"; storeId: number; frames: number; bytesDone: number; bytesTotal: number }
   | { type: "store.done"; storeId: number; frames: number; skippedBlocks: number; issue?: CaptureIssue }

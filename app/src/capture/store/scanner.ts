@@ -70,7 +70,7 @@ export class CaptureScanner {
     }
     this.format = "pcap";
     if ((magic & 0xffff) === 0x8b1f) {
-      throw new CaptureFormatError("The file is gzip-compressed; unpack it first.");
+      throw new CaptureFormatError("The file is gzip-compressed twice; unpack it once first.");
     }
     this.littleEndian = PCAP_MAGICS[magic] !== undefined;
     const variant = PCAP_MAGICS[this.littleEndian ? magic : swap(magic)];

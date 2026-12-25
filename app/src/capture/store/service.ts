@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, readdirSync, rmSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { Dispatcher } from "../dissect/dispatcher";
 import type { Dissector } from "../dissect/dissector";
-import { FrameStore } from "./frameStore";
+import { FrameStore, type Unpacked } from "./frameStore";
+import { gunzipTo, isGzip } from "./gunzip";
 import type { StoreEvent, StoreReply } from "./messages";
 import { resolveStoreSettings, type StoreSettings } from "./settings";
 import type { FrameToWrite, InterfaceToWrite } from "./writer";
@@ -19,7 +20,7 @@ export interface StorePort {
 export interface StoreServiceOptions {
   /** Sends an event to the main process. */
   post: (event: StoreEvent) => void;
-  /** Folder for the temporary index files; created when missing. */
+  /** Folder for the temporary files, indexes and unpacked captures; created when missing. */
   indexDir: string;
   /** Any subset of StoreSettings; see settings.ts. */
   settings?: unknown;
@@ -31,7 +32,8 @@ export interface LiveStore {
   append(frame: FrameToWrite & { interfaceId: number }): void;
 }
 
-const INDEX_FILE = /^rusnet-(\d+)-[0-9a-f-]+\.idx$/;
+const TEMPORARY_FILE = /^rusnet-(\d+)-[0-9a-f-]+\.(?:idx|unpacked)$/;
+const CONTROLS: readonly unknown[] = ["store.open", "store.cancel", "store.close"];
 
 /**
  * The frame store as the capture worker offers it: open captures on one side, attached ports asking for rows and
@@ -43,25 +45,30 @@ export class CaptureStoreService {
   private readonly dispatcher: Dispatcher;
   private readonly stores = new Map<number, FrameStore>();
   private readonly ports = new Set<StorePort>();
+  private readonly opening = new Set<{ id: number | undefined; abort: AbortController }>();
   private lastStoreId = 0;
 
   constructor(private readonly options: StoreServiceOptions) {
     this.settings = resolveStoreSettings(options.settings);
     this.dispatcher = new Dispatcher(this.settings, options.dissectors);
     mkdirSync(options.indexDir, { recursive: true });
-    this.deleteStaleIndexes();
+    this.deleteStaleFiles();
   }
 
   /** Handles a message from the main process; returns false when it isn't one of the store's. */
   handleControl(message: unknown): boolean {
-    if (!isRecord(message) || (message.type !== "store.open" && message.type !== "store.close")) return false;
+    if (!isRecord(message) || !CONTROLS.includes(message.type)) return false;
     const id = asCount(message.id);
+    const fail = (error: unknown): void => {
+      this.broadcast({ type: "store.error", id, message: messageOf(error) });
+    };
     try {
       if (message.type === "store.close") this.close(asCount(message.storeId) ?? -1, id);
-      else if (typeof message.path === "string") this.open(message.path, id);
+      else if (message.type === "store.cancel") this.cancelOpen(id);
+      else if (typeof message.path === "string") this.open(message.path, id).catch(fail);
       else throw new TypeError("store.open needs a path.");
     } catch (error) {
-      this.broadcast({ type: "store.error", id, message: messageOf(error) });
+      fail(error);
     }
     return true;
   }
@@ -109,12 +116,35 @@ export class CaptureStoreService {
     });
   }
 
-  /** Opens a capture file and starts indexing it. Throws when it can't be opened or isn't a capture. */
-  open(path: string, id?: number): number {
-    const store = FrameStore.open(path, this.storeOptions());
-    const storeId = this.add(store, id);
-    void this.index(storeId, store);
-    return storeId;
+  /**
+   * Opens a capture file, unpacking it first when it is gzip'd, and starts indexing it. Rejects when it can't be opened,
+   * isn't a capture, or is given up with cancelOpen(id).
+   */
+  async open(path: string, id?: number): Promise<number> {
+    const job = { id, abort: new AbortController() };
+    this.opening.add(job);
+    try {
+      const { signal } = job.abort;
+      const unpacked = (await isGzip(path)) ? await this.unpack(path, id, signal) : undefined;
+      let store: FrameStore;
+      try {
+        signal.throwIfAborted();
+        store = FrameStore.open(path, this.storeOptions(), unpacked);
+      } catch (error) {
+        if (unpacked) rmSync(unpacked.path, { force: true });
+        throw error;
+      }
+      const storeId = this.add(store, id);
+      void this.index(storeId, store);
+      return storeId;
+    } finally {
+      this.opening.delete(job);
+    }
+  }
+
+  /** Gives up every open() with this id that hasn't finished. */
+  cancelOpen(id: number | undefined): void {
+    for (const job of this.opening) if (job.id === id) job.abort.abort();
   }
 
   /** Starts recording to a new pcapng file. Throws when the file exists already. */
@@ -143,6 +173,7 @@ export class CaptureStoreService {
   }
 
   dispose(): void {
+    for (const { abort } of this.opening) abort.abort();
     for (const store of this.stores.values()) {
       try {
         store.close();
@@ -151,6 +182,16 @@ export class CaptureStoreService {
       }
     }
     this.stores.clear();
+  }
+
+  private async unpack(path: string, id: number | undefined, signal: AbortSignal): Promise<Unpacked> {
+    const bytesTotal = statSync(path).size;
+    const target = this.temporaryPath("unpacked");
+    const onProgress = (bytesDone: number): void => {
+      this.broadcast({ type: "store.unpacking", id, bytesDone, bytesTotal });
+    };
+    const issue = await gunzipTo(path, target, { settings: this.settings, signal, onProgress });
+    return { path: target, issue };
   }
 
   private add(store: FrameStore, id?: number): number {
@@ -227,14 +268,17 @@ export class CaptureStoreService {
   }
 
   private storeOptions(): { settings: StoreSettings; dispatcher: Dispatcher; indexPath: string } {
-    const indexPath = join(this.options.indexDir, `rusnet-${String(process.pid)}-${randomUUID()}.idx`);
-    return { settings: this.settings, dispatcher: this.dispatcher, indexPath };
+    return { settings: this.settings, dispatcher: this.dispatcher, indexPath: this.temporaryPath("idx") };
   }
 
-  /** Removes indexes left behind by a RusNet process that ended without closing its captures. */
-  private deleteStaleIndexes(): void {
+  private temporaryPath(extension: "idx" | "unpacked"): string {
+    return join(this.options.indexDir, `rusnet-${String(process.pid)}-${randomUUID()}.${extension}`);
+  }
+
+  /** Removes files left behind by a RusNet process that ended without closing its captures. */
+  private deleteStaleFiles(): void {
     for (const name of readdirSync(this.options.indexDir)) {
-      const pid = Number(INDEX_FILE.exec(name)?.[1] ?? process.pid);
+      const pid = Number(TEMPORARY_FILE.exec(name)?.[1] ?? process.pid);
       if (pid === process.pid || isRunning(pid)) continue;
       try {
         rmSync(join(this.options.indexDir, name), { force: true });

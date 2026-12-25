@@ -25,6 +25,20 @@ export function sendToCaptureWorker(request: WorkerRequest, ports: MessagePortMa
   return ready !== undefined;
 }
 
+/** What the worker sends, and "stopped" when it ended, with everything it had open. */
+export type CaptureWorkerNews = WorkerEvent | { type: "stopped" };
+
+const listeners = new Set<(news: CaptureWorkerNews) => void>();
+
+/** Calls `listener` with everything the running worker sends, for the main process's other handlers. */
+export function onCaptureWorker(listener: (news: CaptureWorkerNews) => void): void {
+  listeners.add(listener);
+}
+
+function tell(news: CaptureWorkerNews): void {
+  for (const listener of listeners) listener(news);
+}
+
 /** What the worker gets of the app's environment: enough for Windows to load DLLs, and nothing private. */
 function workerEnv(): Record<string, string> {
   const { SystemRoot } = process.env;
@@ -83,11 +97,13 @@ const register: HandlerModule = ({ host }) => {
           message: `The interfaces could not be listed: ${event.message}`,
         });
       }
+      tell(event);
     });
     child.once("exit", (code) => {
       clearTimeout(readyTimer);
       worker = ready = undefined;
       setInterfaces([]);
+      tell({ type: "stopped" });
       if (!quitting) restartLater(code);
     });
   };

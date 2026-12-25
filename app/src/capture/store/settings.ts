@@ -25,6 +25,12 @@ const RANGES = {
   maxInterfaces: [4096, 1, 65_536],
   /** Frames accepted from one file; each takes 32 bytes of index on disk. */
   maxFrames: [200_000_000, 1000, 4_000_000_000],
+  /** Most bytes a gzip'd capture may unpack to; a larger one is refused. */
+  maxUnpackedBytes: [16 * 1024 ** 3, 1024 * 1024, 16 * 1024 ** 4],
+  /** Disk space that unpacking always leaves free. */
+  minFreeDiskBytes: [2 * 1024 ** 3, 0, 1024 ** 4],
+  /** Bytes read from a gzip file, and unpacked, at a time. */
+  unpackChunkBytes: [1024 * 1024, 64 * 1024, 64 * 1024 * 1024],
   /** Protocol layers dissected in one frame. */
   maxLayers: [32, 1, 256],
   /** Nodes in one frame's tree. */
