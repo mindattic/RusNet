@@ -5,9 +5,10 @@ import type { ParamsOf, ResultOf } from "@mindattic/electron-bridge/contract";
 import type contract from "../../../contract/dataCap";
 import type { HandlerModule } from "../loadHandlers";
 import { type CounterReading, adapterCounters } from "../usage/adapterCounters";
-import { Calendar, addDays } from "../usage/calendar";
+import { Calendar } from "../usage/calendar";
 import { type CapSettings, capUsage } from "../usage/capUsage";
 import { readJsonFile, writeJsonFile } from "../usage/jsonFile";
+import { usageHeatmap } from "../usage/usageHeatmap";
 import { type UsageLedger, lastReadingAt, parseLedger, record, startLedger } from "../usage/usageLedger";
 
 type Contract = typeof contract;
@@ -26,6 +27,10 @@ const FILE_RANGES = {
   midnightToleranceMinutes: [10, 0, 120],
   /** RecordOptions.keepDays. */
   keepDays: [1100, 62, 10_000],
+  /** RecordOptions.hourToleranceMs, in minutes. One interval between readings at least, whatever is set. */
+  hourToleranceMinutes: [15, 0, 60],
+  /** Weeks of hours kept for the usage heatmap; whole weeks, so every day of the week counts as often. */
+  keepHourWeeks: [8, 1, 104],
 } as const;
 const ALL_RANGES = { ...RANGES, ...FILE_RANGES };
 
@@ -75,6 +80,10 @@ const register: HandlerModule = ({ host }) => {
     const shown: CapSettings = { capGB, startDay, pollSeconds, forecastMinHours, warnPercent, counted };
     host.setState("dataCap.settings", shown);
     host.setState("dataCap.usage", ledger && latest ? capUsage(ledger, latest, settings) : undefined);
+    host.setState(
+      "usageHeatmap.usage",
+      ledger && latest ? usageHeatmap(ledger, latest, settings, settings.keepHourWeeks) : undefined,
+    );
   };
 
   const loadSettings = (): void => {
@@ -126,7 +135,12 @@ const register: HandlerModule = ({ host }) => {
             `Windows' event log could not be read, so time the PC was off shows as not measured. ${reason(error)}`,
           );
         }
-        ledger = record(ledger, now, off, { toleranceMs, keepDays: settings.keepDays });
+        ledger = record(ledger, now, off, {
+          toleranceMs,
+          keepDays: settings.keepDays,
+          hourToleranceMs: Math.max(settings.hourToleranceMinutes * 60_000, settings.pollSeconds * 1000 + 60_000),
+          keepHourDays: settings.keepHourWeeks * 7,
+        });
       } else {
         ledger = startLedger(now, replaced);
       }
@@ -147,14 +161,14 @@ const register: HandlerModule = ({ host }) => {
     return true;
   };
 
-  /** The next reading: after the interval, or just after midnight if that is sooner, so days are kept apart. */
+  /** The next reading: after the interval, or just after the hour if that is sooner, so hours and days are kept apart. */
   const schedule = (): void => {
     clearTimeout(timer);
     if (quitting) return;
     const now = Date.now();
     const calendar = new Calendar(now, latest?.utcOffsetMinutes ?? -new Date(now).getTimezoneOffset());
-    const toMidnight = calendar.startOf(addDays(calendar.dayOf(now), 1)) - now + 250;
-    timer = setTimeout(() => void poll(), Math.min(settings.pollSeconds * 1000, Math.max(1000, toMidnight)));
+    const toNextHour = calendar.nextHour(now) - now + 250;
+    timer = setTimeout(() => void poll(), Math.min(settings.pollSeconds * 1000, Math.max(1000, toNextHour)));
   };
 
   const poll = (): Promise<boolean> => {

@@ -303,7 +303,12 @@ Every page and pane follows the accessibility layer (`src/renderer/a11y/index.ts
   restarts its counters begins again, with no spike. Alt+R reads the speed out; nothing else speaks it. Its settings are
   in `throughput.json`.
 
-The ledger keeps days, not hours. The heatmap (RN-T164) has to add hours to it.
+- **Hours** (RN-T164) are in the same ledger under `hours`, kept from `hours.since` on for `keepHourWeeks` weeks. An older
+  ledger loads as it is, and its earlier days get no hours. A reading comes just after every hour, and traffic between
+  two readings is divided over the hours by time. From a stretch longer than `hourToleranceMinutes` that crosses an hour
+  it goes to the day's `unplaced` instead. A day's hours and `unplaced` add up to that day in `days`. Hours are as the
+  clock shows them: the one that repeats when summer time ends is one entry, and the one that is skipped has none.
+  `usageHeatmap` adds them up by day of the week for the Usage heatmap page (`features/usage-heatmap/`).
 
 ## 9. Safety canon
 

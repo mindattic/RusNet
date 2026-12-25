@@ -1,5 +1,5 @@
 import type { CounterReading, OffPeriod } from "./adapterCounters";
-import { Calendar, type Day } from "./calendar";
+import { Calendar, type Day, type HourPart } from "./calendar";
 import { ForeignFileError } from "./jsonFile";
 
 /** Bytes received and sent. */
@@ -35,6 +35,20 @@ export interface KnownAdapter {
   readonly hardware: boolean;
 }
 
+/** One day's use by local hour. Its hours and `unplaced` together are the traffic of the same day in `days`. */
+export interface DayHours {
+  /** By hour, "0" to "23"; an hour nothing is known of is absent. */
+  readonly hours: Readonly<Record<string, UsageEntry>>;
+  /** Traffic of this day from stretches too long to say in which hour it was. */
+  readonly unplaced: UsageEntry;
+}
+
+export interface HourlyUsage {
+  /** When hours began to be kept. Traffic before that is in `days` and `spans` only. */
+  readonly since: number;
+  readonly days: Readonly<Record<Day, DayHours>>;
+}
+
 /** How much every adapter carried on every day. Never changed in place. */
 export interface UsageLedger {
   readonly version: 1;
@@ -43,6 +57,8 @@ export interface UsageLedger {
   readonly adapters: Readonly<Record<string, KnownAdapter>>;
   readonly days: Readonly<Record<Day, UsageEntry>>;
   readonly spans: readonly UsageSpan[];
+  /** Absent in a ledger from before hours were kept, until its next reading. */
+  readonly hours?: HourlyUsage;
   /** Where the damaged ledger that this one took the place of was kept. */
   readonly replaced?: string;
 }
@@ -127,6 +143,20 @@ function add(entry: UsageEntry, more: UsageEntry): UsageEntry {
   };
 }
 
+/** The traffic cut in proportion to the parts' time; the pieces add up to it exactly. */
+function divide(traffic: TrafficById, parts: readonly HourPart[]): TrafficById[] {
+  const total = parts.reduce((ms, part) => ms + part.ms, 0);
+  let before = 0;
+  return parts.map(({ ms }) => {
+    const [start, end] = [before / total, (before + ms) / total];
+    before += ms;
+    const piece = (bytes: number): number => Math.round(bytes * end) - Math.round(bytes * start);
+    return Object.fromEntries(
+      Object.entries(traffic).map(([id, [received, sent]]) => [id, [piece(received), piece(sent)]]),
+    );
+  });
+}
+
 export interface RecordOptions {
   /**
    * Traffic from a stretch up to this long that crosses midnight goes to the day with the larger part. From a longer
@@ -135,6 +165,13 @@ export interface RecordOptions {
   readonly toleranceMs: number;
   /** Days, and spans, kept; the oldest go first. */
   readonly keepDays: number;
+  /**
+   * Traffic from a stretch up to this long is divided over the hours it touches by time. From a longer one, unless it
+   * is all within one hour, it is kept as the day's `unplaced`.
+   */
+  readonly hourToleranceMs: number;
+  /** Days whose hours are kept; the oldest go first. */
+  readonly keepHourDays: number;
 }
 
 function toLast(now: CounterReading, before: LastReading | undefined): LastReading {
@@ -161,8 +198,56 @@ export function startLedger(now: CounterReading, replaced?: string): UsageLedger
     adapters: describe(now),
     days: {},
     spans: [],
+    hours: { since: now.at, days: {} },
     replaced,
   };
+}
+
+/** The newest entries, by number and not by date, so that a clock set years ahead for a moment doesn't empty them. */
+function newest<T>(days: Readonly<Record<Day, T>>, keep: number): Record<Day, T> {
+  return Object.fromEntries(
+    Object.entries(days)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .slice(-keep),
+  );
+}
+
+/** The hours with one more interval, whose traffic the ledger gave to `day`, or to a span when that is undefined. */
+function recordHours(
+  hourly: HourlyUsage,
+  { traffic, restarted, on, off }: Interval,
+  day: Day | undefined,
+  calendar: Calendar,
+  { hourToleranceMs, keepHourDays }: RecordOptions,
+): HourlyUsage {
+  const days: Record<Day, DayHours> = { ...hourly.days };
+  const addToHour = ({ day: of, hour, ms }: HourPart, more: Partial<UsageEntry>): void => {
+    const was = days[of] ?? { hours: {}, unplaced: EMPTY };
+    const entry = add(was.hours[hour] ?? EMPTY, { ...EMPTY, measuredMs: ms, ...more });
+    days[of] = { ...was, hours: { ...was.hours, [hour]: entry } };
+  };
+  const split = (periods: readonly OffPeriod[]): HourPart[] =>
+    periods.flatMap(({ from, to }) => calendar.splitHours(from, to));
+
+  for (const part of split(off)) addToHour(part, {});
+  if (day !== undefined) {
+    const parts = split(on);
+    const measuredMs = parts.reduce((total, { ms }) => total + ms, 0);
+    const oneHour = new Set(parts.map((part) => `${part.day} ${String(part.hour)}`)).size === 1;
+    // Only hours of the day that got the traffic share in it, so that a day's hours add up to the day.
+    const sharing = parts.filter((part) => part.day === day);
+    if (sharing.length > 0 && (oneHour || measuredMs <= hourToleranceMs)) {
+      for (const part of parts) if (part.day !== day) addToHour(part, {});
+      const pieces = divide(traffic, sharing);
+      sharing.forEach((part, index) => {
+        addToHour(part, { traffic: pieces[index] ?? {}, restarted });
+      });
+    } else {
+      const was = days[day] ?? { hours: {}, unplaced: EMPTY };
+      days[day] = { ...was, unplaced: add(was.unplaced, { traffic, measuredMs, restarted }) };
+    }
+  }
+  return { ...hourly, days: newest(days, keepHourDays) };
 }
 
 /** The ledger with the traffic since its last reading. */
@@ -170,10 +255,12 @@ export function record(
   ledger: UsageLedger,
   now: CounterReading,
   offPeriods: readonly OffPeriod[],
-  { toleranceMs, keepDays }: RecordOptions,
+  options: RecordOptions,
 ): UsageLedger {
+  const { toleranceMs, keepDays } = options;
   const calendar = new Calendar(now.at, now.utcOffsetMinutes);
-  const { traffic, restarted, on, off } = measure(ledger.last, now, offPeriods);
+  const interval = measure(ledger.last, now, offPeriods);
+  const { traffic, restarted, on, off } = interval;
   const days: Record<Day, UsageEntry> = { ...ledger.days };
   const spans = [...ledger.spans];
   const addToDay = (day: Day, more: Partial<UsageEntry>): void => {
@@ -194,10 +281,12 @@ export function record(
   const inOrder = [...onDays.keys()].sort();
   const [first = calendar.dayOf(now.at)] = inOrder;
   const last = inOrder.at(-1) ?? first;
+  let trafficDay: Day | undefined;
   if (first === last || measuredMs <= toleranceMs) {
     addTime(on);
     const [most] = [...onDays].sort((a, b) => b[1] - a[1]);
-    addToDay(most?.[0] ?? first, { traffic, restarted });
+    trafficDay = most?.[0] ?? first;
+    addToDay(trafficDay, { traffic, restarted });
   } else {
     spans.push({ from: first, to: last, traffic, measuredMs, restarted });
   }
@@ -206,13 +295,12 @@ export function record(
     ...ledger,
     last: toLast(now, ledger.last),
     adapters: { ...ledger.adapters, ...describe(now) },
-    // By number and not by date, so that a clock set years ahead for a moment doesn't empty the ledger.
-    days: Object.fromEntries(
-      Object.entries(days)
-        .sort(([a], [b]) => (a < b ? -1 : 1))
-        .slice(-keepDays),
-    ),
+    days: newest(days, keepDays),
     spans: spans.slice(-keepDays),
+    // A ledger from before hours were kept gets them from this reading on.
+    hours: ledger.hours
+      ? recordHours(ledger.hours, interval, trafficDay, calendar, options)
+      : { since: now.at, days: {} },
   };
 }
 
@@ -265,5 +353,18 @@ export function parseLedger(value: unknown): UsageLedger {
   }
   check(Array.isArray(ledger.spans), "list of spans");
   for (const span of (ledger.spans as unknown[]).map(checkEntry)) check(isDay(span.from) && isDay(span.to), "span");
+  if (ledger.hours !== undefined) {
+    const hourly = fields(ledger.hours);
+    check(isAmount(hourly.since), "start of the hours");
+    for (const [day, value] of Object.entries(fields(hourly.days))) {
+      const { hours, unplaced } = fields(value);
+      check(isDay(day), "day of hours");
+      checkEntry(unplaced);
+      for (const [hour, entry] of Object.entries(fields(hours))) {
+        check(/^(1?\d|2[0-3])$/.test(hour), "hour");
+        checkEntry(entry);
+      }
+    }
+  }
   return value as UsageLedger;
 }

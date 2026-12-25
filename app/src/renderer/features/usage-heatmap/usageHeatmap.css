@@ -1,0 +1,79 @@
+/* The Usage heatmap's grid and key; the page's text and table are the Data cap page's (dataCap.css). */
+.rn-cap .rn-heat-busiest {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.rn-heat {
+  /* The strongest shade, at which --ma-text still reads at 4.5:1 in both themes. */
+  --rn-heat-most: 60%;
+  /* Also what the shades are mixed into. */
+  background: var(--ma-surface);
+  max-width: 1000px;
+  margin: 12px 0;
+  font-variant-numeric: tabular-nums;
+}
+.rn-heat__row {
+  display: grid;
+  grid-template-columns: 64px repeat(7, minmax(72px, 1fr));
+}
+.rn-heat__head,
+.rn-heat__cell {
+  box-sizing: border-box;
+  min-height: 26px;
+  padding: 0 8px;
+  line-height: 24px;
+  text-align: end;
+  white-space: nowrap;
+}
+.rn-heat__head {
+  color: var(--ma-muted);
+}
+.rn-heat__cell {
+  border: 1px solid var(--ma-chrome-border);
+  background: color-mix(in srgb, var(--ma-accent) calc(var(--rn-heat-share) * var(--rn-heat-most)), var(--ma-surface));
+}
+.rn-heat__cell.is-busiest {
+  border: 3px solid var(--ma-text);
+  padding: 0 6px;
+  line-height: 20px;
+  font-weight: 700;
+}
+.rn-heat__cell.is-unknown,
+.rn-heat-key__box.is-unknown {
+  background: repeating-linear-gradient(135deg, var(--ma-surface) 0 6px, var(--ma-chrome) 6px 12px);
+  color: var(--ma-muted);
+  font-style: italic;
+}
+.rn-heat__cell.is-active {
+  outline: var(--ma-focus-ring);
+  outline-offset: 1px;
+  position: relative;
+}
+
+.rn-cap .rn-heat-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  max-width: none;
+}
+.rn-heat-key__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.rn-heat-key__scale {
+  width: 72px;
+  height: 14px;
+  border: 1px solid var(--ma-control-border);
+  background: linear-gradient(to right, var(--ma-surface), color-mix(in srgb, var(--ma-accent) 60%, var(--ma-surface)));
+}
+.rn-heat-key__box {
+  box-sizing: border-box;
+  width: 24px;
+  height: 14px;
+  border: 1px solid var(--ma-control-border);
+}
+.rn-heat-key__box.is-busiest {
+  border: 3px solid var(--ma-text);
+}

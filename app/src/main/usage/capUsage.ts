@@ -2,11 +2,28 @@ import type { StateOf } from "@mindattic/electron-bridge/contract";
 import type contract from "../../../contract/dataCap";
 import { Calendar, addDays, billingMonth, type Day } from "./calendar";
 import type { CounterReading } from "./adapterCounters";
-import type { UsageEntry, UsageLedger } from "./usageLedger";
+import type { KnownAdapter, UsageEntry, UsageLedger } from "./usageLedger";
 
 type Contract = typeof contract;
 export type CapUsage = NonNullable<StateOf<Contract, "dataCap.usage">>;
 export type CapSettings = StateOf<Contract, "dataCap.settings">;
+
+/** Whether an adapter counts: as the user chose, or else when it is hardware. */
+export function isCounted(settings: Pick<CapSettings, "counted">, id: string, { hardware }: KnownAdapter): boolean {
+  return settings.counted[id] ?? hardware;
+}
+
+/** The traffic of these adapters together. */
+export function trafficOf(
+  { traffic, restarted }: Pick<UsageEntry, "traffic" | "restarted">,
+  ids: readonly string[],
+): { received: number; sent: number; atLeast: boolean } {
+  return {
+    received: ids.reduce((bytes, id) => bytes + (traffic[id]?.[0] ?? 0), 0),
+    sent: ids.reduce((bytes, id) => bytes + (traffic[id]?.[1] ?? 0), 0),
+    atLeast: restarted.some((id) => ids.includes(id)),
+  };
+}
 
 /** The ledger's present billing month against the cap, as of the reading just recorded in it. */
 export function capUsage(ledger: UsageLedger, now: CounterReading, settings: CapSettings): CapUsage {
@@ -18,17 +35,13 @@ export function capUsage(ledger: UsageLedger, now: CounterReading, settings: Cap
   const adapters = Object.entries(ledger.adapters).map(([id, adapter]) => ({
     ...adapter,
     id,
-    counted: settings.counted[id] ?? adapter.hardware,
+    counted: isCounted(settings, id, adapter),
     readable: now.adapters.some((other) => other.id === id && other.counters !== undefined),
     received: 0,
     sent: 0,
   }));
   const counted = adapters.filter((adapter) => adapter.counted).map(({ id }) => id);
-  const total = ({ traffic, restarted }: UsageEntry): { received: number; sent: number; atLeast: boolean } => ({
-    received: counted.reduce((bytes, id) => bytes + (traffic[id]?.[0] ?? 0), 0),
-    sent: counted.reduce((bytes, id) => bytes + (traffic[id]?.[1] ?? 0), 0),
-    atLeast: restarted.some((id) => counted.includes(id)),
-  });
+  const total = (entry: UsageEntry): ReturnType<typeof trafficOf> => trafficOf(entry, counted);
 
   const spans = ledger.spans
     .filter((span) => span.to >= from && span.from < next)

@@ -2,6 +2,7 @@
 export type Day = string;
 
 const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
 const text = (ms: number): Day => new Date(ms).toISOString().slice(0, 10);
 const utc = (day: Day): number => Date.parse(`${day}T00:00:00Z`);
 
@@ -9,7 +10,15 @@ export function addDays(day: Day, count: number): Day {
   return text(utc(day) + count * DAY_MS);
 }
 
-/** Local days of a time zone that is `utcOffsetMinutes` from UTC at the moment `at`. */
+/** A stretch of time within one local hour. */
+export interface HourPart {
+  readonly day: Day;
+  /** 0 to 23, as the clock shows it. */
+  readonly hour: number;
+  readonly ms: number;
+}
+
+/** Local days and hours of a time zone that is `utcOffsetMinutes` from UTC at the moment `at`. */
 export class Calendar {
   private readonly zoneKnown: boolean;
 
@@ -23,8 +32,38 @@ export class Calendar {
   }
 
   dayOf(ms: number): Day {
+    return text(this.local(ms));
+  }
+
+  /** The day of the week a day is, 0 for Sunday. */
+  static weekdayOf(day: Day): number {
+    return new Date(utc(day)).getUTCDay();
+  }
+
+  /** The moment the next local hour starts. */
+  nextHour(ms: number): number {
+    return ms + HOUR_MS - (this.local(ms) % HOUR_MS);
+  }
+
+  /**
+   * A stretch of time cut at every local hour, in order. The hour that repeats when summer time ends comes twice, and
+   * the one that is skipped when it starts not at all.
+   */
+  splitHours(from: number, to: number): HourPart[] {
+    const parts: HourPart[] = [];
+    for (let at = from; at < to;) {
+      const next = Math.min(to, this.nextHour(at));
+      const local = this.local(at);
+      parts.push({ day: text(local), hour: Math.floor((local % DAY_MS) / HOUR_MS), ms: next - at });
+      at = next;
+    }
+    return parts;
+  }
+
+  /** The local clock at a moment, as if it were UTC. */
+  private local(ms: number): number {
     const offset = this.zoneKnown ? -new Date(ms).getTimezoneOffset() : this.utcOffsetMinutes;
-    return text(ms + offset * 60_000);
+    return ms + offset * 60_000;
   }
 
   /** The moment a day starts. */
