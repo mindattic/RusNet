@@ -1,0 +1,23 @@
+.rn-capture {
+  flex: 1;
+  min-height: 0;
+}
+.rn-capture__pane {
+  height: 100%;
+  overflow: auto;
+}
+
+.rn-packets {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.rn-packets th {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--ma-chrome-border);
+  color: var(--ma-muted);
+  text-align: start;
+}
+.rn-packets th[data-align="end"] {
+  text-align: end;
+}

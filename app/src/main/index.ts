@@ -9,6 +9,7 @@ import { createNodeHost } from "@mindattic/electron-bridge/node";
 import type { ParamsOf, ResultOf, StateOf } from "@mindattic/electron-bridge/contract";
 import { createApp } from "@mindattic/electron-main";
 import type contract from "../../contract";
+import { loadHandlers } from "./loadHandlers";
 
 // `python -m rusnet` finds the package through the cwd (`-m` puts it on sys.path), so scans run from
 // the folder that holds rusnet\. In dev that is the repo root, the parent of app\. Packaged, run.ps1's
@@ -345,6 +346,8 @@ host.mapMethod<Record<string, never>, ResultOf<Contract, "network.stopListening"
     return { ok: true };
   },
 );
+
+loadHandlers({ host });
 
 void createApp({
   name: "rusnet",
