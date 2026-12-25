@@ -53,7 +53,7 @@ function menuItems() {
 export function CapturePage() {
   const { frame } = useCaptureSelection();
   return (
-    <PageFrame summary={frame === undefined ? "No packet selected" : `Packet ${String(frame + 1)} selected`}>
+    <PageFrame title="Capture" summary={frame === undefined ? "No packet selected" : `Packet ${String(frame + 1)} selected`}>
       <ContextMenu className="rn-capture" label="Packet actions" items={menuItems} disabled={contextMenu.length === 0}>
         <Splitter orientation="vertical" defaultSize={55} persistKey="capture.list" handleLabel="Resize the packet list">
           <Slot slot="list" />

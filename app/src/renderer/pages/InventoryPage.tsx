@@ -197,6 +197,7 @@ export function InventoryPage() {
 
   return (
     <PageFrame
+      title="Inventory"
       summary={
         report
           ? `${String(hosts.length)} of ${String(all.length)} devices shown, ${String(groups.length)} types`

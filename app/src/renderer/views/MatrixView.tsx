@@ -91,44 +91,47 @@ export function MatrixView() {
           className="rn-marks"
           style={{ width: "max-content", fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}
         >
-          <div
-            role="row"
-            style={{
-              display: "grid",
-              gridTemplateColumns: template,
-              height: COL_LABEL_H,
-              ...sticky,
-              top: 0,
-              zIndex: 3,
-            }}
-          >
-            <div role="columnheader" style={{ ...sticky, left: 0, zIndex: 3 }}>
-              <span className="ma-visually-hidden">Process</span>
-            </div>
-            {cols.map((c) => (
-              <div
-                key={c.id}
-                role="columnheader"
-                title={c.label}
-                style={{ display: "flex", alignItems: "flex-end", justifyContent: "center", height: COL_LABEL_H }}
-              >
-                <span
-                  style={{
-                    writingMode: "vertical-rl",
-                    transform: "rotate(180deg)",
-                    color: DEEPSEA.inkDim,
-                    whiteSpace: "nowrap",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    maxHeight: COL_LABEL_H - 10,
-                    paddingBottom: 6,
-                  }}
-                >
-                  {c.label}
-                </span>
+          {/* With no connections the box is a plain group, which may not hold a row. */}
+          {gridProps.role === "grid" ? (
+            <div
+              role="row"
+              style={{
+                display: "grid",
+                gridTemplateColumns: template,
+                height: COL_LABEL_H,
+                ...sticky,
+                top: 0,
+                zIndex: 3,
+              }}
+            >
+              <div role="columnheader" style={{ ...sticky, left: 0, zIndex: 3 }}>
+                <span className="ma-visually-hidden">Process</span>
               </div>
-            ))}
-          </div>
+              {cols.map((c) => (
+                <div
+                  key={c.id}
+                  role="columnheader"
+                  title={c.label}
+                  style={{ display: "flex", alignItems: "flex-end", justifyContent: "center", height: COL_LABEL_H }}
+                >
+                  <span
+                    style={{
+                      writingMode: "vertical-rl",
+                      transform: "rotate(180deg)",
+                      color: DEEPSEA.inkDim,
+                      whiteSpace: "nowrap",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      maxHeight: COL_LABEL_H - 10,
+                      paddingBottom: 6,
+                    }}
+                  >
+                    {c.label}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : null}
 
           {rows.map((r, ri) => (
             <div key={r.id} role="row" style={{ display: "grid", gridTemplateColumns: template, height: CELL }}>

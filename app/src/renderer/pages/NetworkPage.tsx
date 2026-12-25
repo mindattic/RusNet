@@ -64,6 +64,7 @@ export function NetworkPage() {
 
   return (
     <PageFrame
+      title="Network"
       summary={`${String(devices.length)} devices, ${String(connections.length)} live connections${status?.scanning ? ", scanning now" : ""}`}
     >
       <Pane

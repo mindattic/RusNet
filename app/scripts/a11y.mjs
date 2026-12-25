@@ -2,7 +2,7 @@
  * npm run a11y: the accessibility check every UI change must pass (docs/ARCHITECTURE-CAPTURE.md).
  *   1. ESLint, including the jsx-a11y rules.
  *   2. MaPalette token contrast in the dark and light themes, and the graph views' own colours: 4.5:1 for text, 3:1 for non-text.
- *   3. axe-core (WCAG 2.2 A and AA) over every page in the registry of the built app, in both themes.
+ *   3. axe-core (WCAG 2.2 A and AA, and a level-one heading) over every page in the registry of the built app, in both themes.
  * Exits non-zero on any violation. `npm run a11y -- --seed` adds an unlabelled button to each page, to prove it does.
  */
 /* global document, window, DataTransfer, DragEvent, location */
@@ -22,6 +22,19 @@ const APP_DIR = join(fileURLToPath(new URL("..", import.meta.url)), ".");
 const SEED = process.argv.includes("--seed");
 const THEMES = ["dark", "light"];
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+/**
+ * The WCAG rules, plus one heading rule screen reader users lean on. Experimental and deprecated rules stay off, as in
+ * axe's defaults, and so does label-content-name-mismatch: a card that is one button cannot repeat all its text in its
+ * name.
+ */
+const RULES = [
+  ...axe
+    .getRules(WCAG_TAGS)
+    .filter((rule) => rule.ruleId !== "label-content-name-mismatch" && !rule.tags.some((tag) => tag === "experimental" || tag === "deprecated"))
+    .map((rule) => rule.ruleId),
+  "page-has-heading-one",
+];
 
 /** Inventory content for axe to read, so the page is checked with devices on it and not only when empty. */
 const REPORT = {
@@ -119,14 +132,14 @@ async function audit(window_, name, found) {
     );
     // Let colour transitions finish, or contrast is read half way between the themes.
     await window_.waitForTimeout(600);
-    const violations = await window_.evaluate(async (tags) => {
-      const result = await window.axe.run(document, { runOnly: { type: "tag", values: tags } });
+    const violations = await window_.evaluate(async (rules) => {
+      const result = await window.axe.run(document, { runOnly: { type: "rule", values: rules } });
       return result.violations.map((v) => ({
         id: v.id,
         help: v.help,
         targets: v.nodes.map((n) => `${n.target.join(" ")}  ${n.any[0]?.message ?? ""}`),
       }));
-    }, WCAG_TAGS);
+    }, RULES);
     for (const v of violations) {
       found.push(`${name} (${theme}): ${v.id} - ${v.help}\n    ${v.targets.slice(0, 5).join("\n    ")}`);
     }

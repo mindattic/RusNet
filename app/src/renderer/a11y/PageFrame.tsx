@@ -51,6 +51,8 @@ function useScanAnnouncements() {
 }
 
 export interface PageFrameProps extends ComponentPropsWithRef<"div"> {
+  /** The page's level-one heading, read by screen readers and not drawn. */
+  readonly title: string;
   /** What Alt+S reads out: the page's live numbers, on demand instead of on every change. */
   readonly summary: string;
 }
@@ -59,7 +61,7 @@ export interface PageFrameProps extends ComponentPropsWithRef<"div"> {
  * Every page's outer element: the skip button, F6 between its Panes, the live regions, the shortcut list and the
  * page's motion state as data-motion for CSS. A page adds its Panes inside.
  */
-export function PageFrame({ summary, className, children, ...rest }: PageFrameProps) {
+export function PageFrame({ title, summary, className, children, ...rest }: PageFrameProps) {
   const [help, setHelp] = useState(false);
   const reduced = usePrefersReducedMotion();
   const { announceIntervalMs } = useA11ySettings();
@@ -111,6 +113,9 @@ export function PageFrame({ summary, className, children, ...rest }: PageFramePr
           Keyboard shortcuts
         </Button>
       </div>
+      <VisuallyHidden>
+        <h1>{title}</h1>
+      </VisuallyHidden>
       {children}
       <LiveRegions />
       <Modal

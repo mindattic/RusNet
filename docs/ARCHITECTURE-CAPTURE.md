@@ -42,3 +42,14 @@ its own types: the feature calls `createHostHooks(part)`, and the handler types 
 Files a feature never edits: `contract.ts`, `contract/index.ts`, `src/main/index.ts`, `src/main/loadHandlers.ts`,
 `src/renderer/main.tsx`, `src/renderer/pages/CapturePage.tsx`, `src/renderer/capture/*`, `src/capture/registry.ts`,
 `src/capture/worker.ts` and `src/shared/modules.ts`.
+
+## The accessibility check
+
+Every UI change must pass `npm run a11y` (run in `app/`). It runs ESLint with the jsx-a11y rules, checks the contrast
+of the MaPalette tokens and the graph colours (4.5:1 text, 3:1 non-text), builds the app, and runs axe-core (WCAG 2.2 A
+and AA, plus a level-one heading) in the dark and light themes. It takes the page list from the registry at run time, so
+a feature's pages are covered as they are added. A page state that needs clicks to reach goes in `STATES` in
+`scripts/a11y.mjs`. Every page wraps its content in `PageFrame`, whose `title` is the page's heading.
+
+Fix a kit gap in MindAttic.Components, not here: file the ticket and list it in `KNOWN_GAPS`.
+`npm run a11y -- --seed` adds an unlabelled button to each state, to show the check still fails on one.
