@@ -20,15 +20,21 @@
 .rn-inv-fold {
   margin-bottom: 18px;
 }
+.rn-inv-fold__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .rn-inv-fold__head {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   padding: 6px 0;
   background: none;
   border: none;
-  color: var(--ma-text);
+  color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -44,7 +50,7 @@
   flex: 1;
   min-width: 0;
 }
-.rn-inv-fold--section > .rn-inv-fold__head {
+.rn-inv-fold--section > .rn-inv-fold__row {
   font-size: 15px;
   font-weight: 700;
   border-bottom: 1px solid var(--ma-chrome-border);
@@ -53,7 +59,7 @@
 .rn-inv-fold--group {
   margin-bottom: 12px;
 }
-.rn-inv-fold--group > .rn-inv-fold__head {
+.rn-inv-fold--group > .rn-inv-fold__row {
   font-size: 13px;
   font-weight: 600;
   margin-bottom: 8px;
@@ -61,7 +67,7 @@
 .rn-inv-fold--sub {
   margin: 14px 0 0;
 }
-.rn-inv-fold--sub > .rn-inv-fold__head {
+.rn-inv-fold--sub > .rn-inv-fold__row {
   font-size: 12px;
   font-weight: 600;
   color: var(--ma-muted);
@@ -70,9 +76,9 @@
   width: 14px;
   height: 14px;
   flex: none;
-  transition: transform 0.15s ease;
+  transition: transform var(--ma-motion-normal) ease;
 }
-.rn-inv-fold.is-collapsed > .rn-inv-fold__head .rn-inv-fold__chev {
+.rn-inv-fold.is-collapsed > .rn-inv-fold__row .rn-inv-fold__chev {
   transform: rotate(-90deg);
 }
 
@@ -239,8 +245,11 @@
   border-radius: 50%;
   background: var(--ma-good);
 }
+/* A ring, not a dot: down must not rest on red against green. */
 .rn-inv-up.is-down {
-  background: var(--ma-bad);
+  box-sizing: border-box;
+  border: 2px solid var(--ma-bad);
+  background: none;
 }
 .rn-inv-row {
   font-size: 12px;

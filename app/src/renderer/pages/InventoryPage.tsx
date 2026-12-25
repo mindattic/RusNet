@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
 import {
   Button,
   Card,
@@ -7,12 +7,18 @@ import {
   EmptyState,
   Spinner,
   Textbox,
+  VisuallyHidden,
   pickFiles,
   toast,
+  useRovingFocus,
   usePlatform,
   type MenuItem,
+  type RovingItemProps,
 } from "@mindattic/electron-react";
 import { cssVar } from "@mindattic/electron-tokens";
+import { PageFrame } from "../a11y/PageFrame";
+import { announce } from "../a11y/announcer";
+import { Pane } from "../a11y/panes";
 import { host } from "../host";
 import { BarCard, DonutCard } from "../inventory/Charts";
 import { Collapsible } from "../inventory/Collapsible";
@@ -21,6 +27,7 @@ import { RadialMap } from "../inventory/RadialMap";
 import {
   PALETTE,
   countBy,
+  hostLabel,
   hostName,
   matchesSearch,
   portLabel,
@@ -113,26 +120,66 @@ export function InventoryPage() {
   );
   const byIp = useMemo(() => new Map(all.map((h) => [h.ip, h])), [all]);
 
-  const hostAt = (target: EventTarget): ReportHost | undefined => {
-    const ip = target instanceof Element ? target.closest("[data-ip]")?.getAttribute("data-ip") : undefined;
+  useEffect(() => {
+    if (query || typeFilter)
+      announce(`${String(hosts.length)} of ${String(all.length)} devices shown`, { key: "filter" });
+  }, [query, typeFilter, hosts, all]);
+
+  const hostAt = (target: EventTarget, byKey = false): ReportHost | undefined => {
+    if (!(target instanceof Element)) return undefined;
+    const ip =
+      target.closest("[data-ip]")?.getAttribute("data-ip") ??
+      (byKey ? target.closest("[data-active-ip]")?.getAttribute("data-active-ip") : undefined);
     return ip ? byIp.get(ip) : undefined;
   };
 
-  const menuFor = (event: MouseEvent<HTMLDivElement> | { target: EventTarget }): MenuItem[] => {
-    const h = hostAt(event.target);
+  const menuFor = (event: MouseEvent<HTMLDivElement> | KeyboardEvent<HTMLDivElement>): MenuItem[] => {
+    const h = hostAt(event.target, event.type === "keydown");
     if (!h) return [];
     const url = webUrl(h);
     const type = typeOf(h);
     return [
       { label: hostName(h), enabled: false },
-      { label: "View details", onSelect: () => { setDetail(h); } },
-      { label: "Copy IP address", onSelect: () => { copy(h.ip); } },
-      { label: "Copy MAC address", visible: Boolean(h.mac), onSelect: () => { copy(h.mac ?? ""); } },
-      { label: "Copy as JSON", onSelect: () => { copy(JSON.stringify(h, null, 2)); } },
+      {
+        label: "View details",
+        onSelect: () => {
+          setDetail(h);
+        },
+      },
+      {
+        label: "Copy IP address",
+        onSelect: () => {
+          copy(h.ip);
+        },
+      },
+      {
+        label: "Copy MAC address",
+        visible: Boolean(h.mac),
+        onSelect: () => {
+          copy(h.mac ?? "");
+        },
+      },
+      {
+        label: "Copy as JSON",
+        onSelect: () => {
+          copy(JSON.stringify(h, null, 2));
+        },
+      },
       { type: "separator", visible: Boolean(url) },
-      { label: "Open web interface", visible: Boolean(url), onSelect: () => { if (url) shell.openExternal(url); } },
+      {
+        label: "Open web interface",
+        visible: Boolean(url),
+        onSelect: () => {
+          if (url) shell.openExternal(url);
+        },
+      },
       { type: "separator" },
-      { label: typeFilter === type ? "Clear the type filter" : `Filter to ${type}`, onSelect: () => { toggleType(type); } },
+      {
+        label: typeFilter === type ? "Clear the type filter" : `Filter to ${type}`,
+        onSelect: () => {
+          toggleType(type);
+        },
+      },
     ];
   };
 
@@ -149,8 +196,12 @@ export function InventoryPage() {
   );
 
   return (
-    <div
-      style={{ position: "relative", height: "100%", display: "flex", flexDirection: "column" }}
+    <PageFrame
+      summary={
+        report
+          ? `${String(hosts.length)} of ${String(all.length)} devices shown, ${String(groups.length)} types`
+          : "No report loaded"
+      }
       onDragEnter={(e) => {
         e.preventDefault();
         dragDepth.current += 1;
@@ -166,7 +217,8 @@ export function InventoryPage() {
       }}
       onDrop={onDrop}
     >
-      <div
+      <Pane
+        label="Inventory actions"
         style={{
           display: "flex",
           alignItems: "center",
@@ -188,6 +240,7 @@ export function InventoryPage() {
         <Textbox
           type="search"
           clearable
+          aria-label="Search devices"
           placeholder="Search hosts, IPs, ports, vendors…"
           value={query}
           onValueChange={setQuery}
@@ -209,26 +262,32 @@ export function InventoryPage() {
         <Button disabled={load.loading} onClick={() => void openReport()}>
           Open…
         </Button>
-      </div>
+      </Pane>
 
       <div className="rn-inv-scroll">
         {!report ? (
-          <EmptyState
-            title={status?.scanning ? "Scanning the network…" : "No report loaded"}
-            description="Scan your network, open a RusNet JSON report, or drag one onto this page."
-            actions={
-              <>
-                <Button disabled={status?.scanning ?? scan.loading} onClick={() => void scan.call({})}>
-                  Scan this network
-                </Button>
-                <Button onClick={() => void openReport()}>Open a report</Button>
-              </>
-            }
-          />
+          <Pane main label="Inventory">
+            <EmptyState
+              title={status?.scanning ? "Scanning the network…" : "No report loaded"}
+              description="Scan your network, open a RusNet JSON report, or drag one onto this page."
+              actions={
+                <>
+                  <Button disabled={status?.scanning ?? scan.loading} onClick={() => void scan.call({})}>
+                    Scan this network
+                  </Button>
+                  <Button onClick={() => void openReport()}>Open a report</Button>
+                </>
+              }
+            />
+          </Pane>
         ) : (
           <ContextMenu
             items={menuFor}
             label="Device"
+            onKeyDown={(e) => {
+              const menuKey = e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey);
+              if (menuKey && !hostAt(e.target, true)) e.preventDefault();
+            }}
             onContextMenu={(e) => {
               if (!hostAt(e.target)) e.preventDefault();
             }}
@@ -263,10 +322,20 @@ export function InventoryPage() {
                 />
                 <DonutCard
                   title="Operating systems"
-                  counts={countBy(all.filter((h) => h.os_guess), (h) => h.os_guess)}
+                  counts={countBy(
+                    all.filter((h) => h.os_guess),
+                    (h) => h.os_guess,
+                  )}
                   color={(_, i) => PALETTE[i % PALETTE.length] ?? "#6e7681"}
                 />
-                <BarCard title="Top vendors" counts={countBy(all.filter((h) => h.vendor), (h) => h.vendor)} max={8} />
+                <BarCard
+                  title="Top vendors"
+                  counts={countBy(
+                    all.filter((h) => h.vendor),
+                    (h) => h.vendor,
+                  )}
+                  max={8}
+                />
                 <BarCard title="Most common open ports" counts={portCounts} max={10} />
               </div>
             </Collapsible>
@@ -283,6 +352,7 @@ export function InventoryPage() {
 
             <Collapsible
               title="Devices"
+              main
               aside={
                 typeFilter ? (
                   <Chip
@@ -307,17 +377,7 @@ export function InventoryPage() {
                   }
                   aside={<span className="rn-inv-count">{members.length}</span>}
                 >
-                  <div className="rn-inv-grid">
-                    {members.map((h) => (
-                      <HostCard
-                        key={h.ip}
-                        host={h}
-                        onOpen={() => {
-                          setDetail(h);
-                        }}
-                      />
-                    ))}
-                  </div>
+                  <HostGroup type={type} hosts={members} onOpen={setDetail} />
                 </Collapsible>
               ))}
               {hosts.length ? null : <EmptyState compact title="No hosts match the current filter." />}
@@ -342,21 +402,48 @@ export function InventoryPage() {
           shell.openExternal(url);
         }}
       />
+    </PageFrame>
+  );
+}
+
+/** One type's cards: a single tab stop, with the arrows, Home and End moving between the cards. */
+function HostGroup({ type, hosts, onOpen }: { type: string; hosts: ReportHost[]; onOpen: (h: ReportHost) => void }) {
+  const roving = useRovingFocus({ count: hosts.length, orientation: "both", loop: false });
+  return (
+    <div className="rn-inv-grid" role="group" aria-label={type}>
+      {hosts.map((h, i) => (
+        <HostCard
+          key={h.ip}
+          host={h}
+          item={roving.getItemProps(i)}
+          onOpen={() => {
+            onOpen(h);
+          }}
+        />
+      ))}
     </div>
   );
 }
 
-function HostCard({ host: h, onOpen }: { host: ReportHost; onOpen: () => void }) {
+function HostCard({ host: h, item, onOpen }: { host: ReportHost; item: RovingItemProps; onOpen: () => void }) {
   const info = typeInfo(typeOf(h));
   const ports = h.ports ?? [];
   return (
     <Card
       data-ip={h.ip}
       className="rn-inv-host"
-      tabIndex={0}
+      {...item}
+      role="button"
+      aria-label={hostLabel(h)}
+      aria-labelledby={undefined}
       onClick={onOpen}
       onKeyDown={(e) => {
-        if (e.key === "Enter") onOpen();
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen();
+        } else {
+          item.onKeyDown(e);
+        }
       }}
       icon={
         <span className="rn-inv-host__icon" style={{ borderColor: info.color }}>
@@ -365,7 +452,12 @@ function HostCard({ host: h, onOpen }: { host: ReportHost; onOpen: () => void })
       }
       title={hostName(h)}
       subtitle={`${h.ip}${h.mac ? `  ·  ${h.mac}` : ""}`}
-      actions={<span className={`rn-inv-up${h.is_up === false ? " is-down" : ""}`} title={h.is_up === false ? "Down" : "Up"} />}
+      actions={
+        <span title={h.is_up === false ? "Down" : "Up"}>
+          <span className={`rn-inv-up${h.is_up === false ? " is-down" : ""}`} />
+          <VisuallyHidden>{h.is_up === false ? "Down" : "Up"}</VisuallyHidden>
+        </span>
+      }
     >
       {h.vendor ? <Row k="Vendor" v={h.vendor} /> : null}
       <Row k="Type" v={typeOf(h)} />

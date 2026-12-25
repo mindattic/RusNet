@@ -46,6 +46,12 @@ export function hostName(h: ReportHost): string {
   return h.hostname ?? h.ip;
 }
 
+/** A host as one spoken line: name, address, type and whether it is up. */
+export function hostLabel(h: ReportHost): string {
+  const name = hostName(h);
+  return [name, name === h.ip ? undefined : h.ip, typeOf(h), h.is_up === false ? "down" : "up"].filter(Boolean).join(", ");
+}
+
 export function countBy<T>(items: readonly T[], key: (item: T) => string | undefined): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const item of items) {

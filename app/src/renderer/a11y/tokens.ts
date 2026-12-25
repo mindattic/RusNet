@@ -1,0 +1,74 @@
+/*
+ * The graph views' colours and the contrast each pair must reach (WCAG 2.2 1.4.3 and 1.4.11). The kit's --ma-* tokens
+ * colour everything else and are checked by npm run a11y; these are the app's own because a canvas can't read a CSS
+ * variable. No imports, so a Node script can load the file and check VIEW_PAIRS.
+ */
+
+export const TEXT_CONTRAST = 4.5;
+export const GRAPHIC_CONTRAST = 3;
+
+export const DEEPSEA = {
+  abyss: "#04060b",
+  abyssDeep: "#010208",
+  /** The lightest stop of the views' background gradient: the worst case for light marks. */
+  abyssGlow: "#0a1018",
+  cyan: "#2be9c8",
+  amber: "#ffb86b",
+  coral: "#ff6b6b",
+  violet: "#b48cff",
+  steel: "#6ba3ff",
+  slate: "#8a94a6",
+  ink: "#eef2f6",
+  inkDim: "#90a0ad",
+} as const;
+
+/** The least opacity at which every category colour still reaches GRAPHIC_CONTRAST on the views' background. */
+export const GRAPHIC_MIN_ALPHA = 0.7;
+
+function channels(hex: string): [number, number, number] {
+  const at = (i: number) => Number.parseInt(hex.slice(i, i + 2), 16);
+  return [at(1), at(3), at(5)];
+}
+
+function luminance(hex: string): number {
+  const [r, g, b] = channels(hex).map((v) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** The WCAG contrast ratio of two #rrggbb colours, 1 to 21. */
+export function contrastRatio(a: string, b: string): number {
+  const [x, y] = [luminance(a), luminance(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+/** What `front` looks like over `back` at `alpha`. */
+export function blend(front: string, back: string, alpha: number): string {
+  const under = channels(back);
+  return `#${channels(front)
+    .map((v, i) =>
+      Math.round(v * alpha + (under[i] ?? 0) * (1 - alpha))
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+}
+
+const HUES = ["cyan", "amber", "coral", "violet", "steel", "slate"] as const;
+
+/** Every foreground the views draw on their background, with the ratio it must reach. */
+export const VIEW_PAIRS: readonly { name: string; front: string; back: string; minimum: number }[] = [
+  { name: "ink text", front: DEEPSEA.ink, back: DEEPSEA.abyssGlow, minimum: TEXT_CONTRAST },
+  { name: "dim text and control borders", front: DEEPSEA.inkDim, back: DEEPSEA.abyssGlow, minimum: TEXT_CONTRAST },
+  ...HUES.flatMap((hue) => [
+    { name: `${hue} text`, front: DEEPSEA[hue], back: DEEPSEA.abyssGlow, minimum: TEXT_CONTRAST },
+    {
+      name: `${hue} mark at the least opacity`,
+      front: blend(DEEPSEA[hue], DEEPSEA.abyssGlow, GRAPHIC_MIN_ALPHA),
+      back: DEEPSEA.abyssGlow,
+      minimum: GRAPHIC_CONTRAST,
+    },
+  ]),
+];

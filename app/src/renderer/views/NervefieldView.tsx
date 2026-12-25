@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useShortcut } from "@mindattic/electron-react";
+import { announceNow } from "../a11y/announcer";
+import { CATEGORY_CUE, CategoryTag } from "../a11y/category";
+import { usePrefersReducedMotion } from "../a11y/motion";
+import { Pane, focusMainPane } from "../a11y/panes";
+import { useA11ySettings } from "../a11y/settings";
+import { SHORTCUTS } from "../a11y/shortcuts";
+import { GRAPHIC_MIN_ALPHA } from "../a11y/tokens";
+import { useActiveOptions } from "../a11y/useActiveOptions";
 import { host } from "../host";
 import {
   CATEGORY_COLOR,
@@ -44,6 +53,118 @@ interface GraphEdge {
   seed: number;
 }
 
+const PANEL_WIDTH = 320;
+
+type NodeSpec = Omit<GraphNode, "x" | "y" | "vx" | "vy" | "pinned">;
+
+/** What the graph holds, without where anything is: the simulation owns positions, this owns the names. */
+function buildNerves(devices: Device[], connections: Connection[]): { nodes: NodeSpec[]; edges: GraphEdge[] } {
+  const nodes: NodeSpec[] = [];
+  const edges: GraphEdge[] = [];
+  const edge = (
+    id: string,
+    a: string,
+    b: string,
+    kind: GraphEdge["kind"],
+    port: number | undefined,
+    conns: Connection[],
+    seedId: string,
+  ) => {
+    const seed = hashSeed(seedId);
+    edges.push({ id, a, b, kind, cat: portCategory(port), connections: conns, bend: (seed % 200) / 1000 - 0.1, seed });
+  };
+
+  const selfDevice = devices.find((d) => d.isSelf);
+  nodes.push({ id: "self", label: (selfDevice?.hostname ?? "") || "This machine", kind: "self", r: 24 });
+  for (const d of devices) {
+    if (d.isSelf) continue;
+    const id = `dev:${d.ip}`;
+    nodes.push({ id, label: d.hostname || d.ip, kind: "device", r: d.isGateway ? 20 : 13, device: d });
+    edge(`disc:${id}`, "self", id, "discovery", d.ports[0]?.number, [], id);
+  }
+
+  const byIp = new Set(devices.map((d) => d.ip));
+  let anyExternal = false;
+  let orbitIndex = 0;
+  for (const [key, conns] of groupByProcess(connections)) {
+    const [pidStr, ...rest] = key.split(":");
+    const processName = rest.join(":");
+    const procId = `proc:${key}`;
+    nodes.push({
+      id: procId,
+      label: processName,
+      kind: "process",
+      r: 9,
+      process: { pid: Number(pidStr), processName, connections: conns },
+      orbitIndex: orbitIndex++,
+    });
+    const byDest = new Map<string, Connection[]>();
+    for (const c of conns) {
+      const destId = byIp.has(c.remoteIp) ? `dev:${c.remoteIp}` : "internet";
+      if (destId === "internet") anyExternal = true;
+      byDest.set(destId, [...(byDest.get(destId) ?? []), c]);
+    }
+    for (const [destId, list] of byDest) {
+      const id = `${procId}->${destId}`;
+      edge(id, procId, destId, "traffic", list[0]?.remotePort, list, id);
+    }
+  }
+  if (anyExternal)
+    nodes.push({ id: "internet", label: "the internet", kind: "internet", r: 22, anchorFx: 0.88, anchorFy: 0.82 });
+  return { nodes, edges };
+}
+
+function nodeLabel(n: NodeSpec): string {
+  if (n.kind === "self") return `${n.label}, this machine`;
+  if (n.process) return `${n.label}, process, ${String(n.process.connections.length)} connections`;
+  if (n.device)
+    return `${n.label}, ${n.device.isGateway ? "gateway" : n.device.deviceType || "device"}, ${n.device.ip}`;
+  return n.label;
+}
+
+const STEPS: Readonly<Record<string, readonly [number, number]>> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
+/** The buttons that do what dragging does, for a pointer that can't drag (2.5.7). */
+function MoveButtons({ what, onMove }: { what: string; onMove: (dx: number, dy: number) => void }) {
+  return (
+    <div role="group" aria-label={`Move ${what}`} style={{ display: "flex", gap: 4 }}>
+      {(
+        [
+          ["left", "←", -1, 0],
+          ["up", "↑", 0, -1],
+          ["down", "↓", 0, 1],
+          ["right", "→", 1, 0],
+        ] as const
+      ).map(([name, arrow, dx, dy]) => (
+        <button
+          key={name}
+          type="button"
+          className="rn-target"
+          aria-label={`Move ${what} ${name}`}
+          title={`Move ${what} ${name}`}
+          onClick={() => {
+            onMove(dx, dy);
+          }}
+          style={{
+            borderRadius: 6,
+            border: `1px solid ${DEEPSEA.inkDim}`,
+            background: DEEPSEA.abyss,
+            color: DEEPSEA.ink,
+            cursor: "pointer",
+          }}
+        >
+          {arrow}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function NervefieldView() {
   const devices = host.useHostState("network.devices", []);
   const connections = host.useHostState("network.connections", []);
@@ -56,6 +177,13 @@ export function NervefieldView() {
   useEffect(() => {
     settingsRef.current = settings;
   }, [settings]);
+
+  const reduced = usePrefersReducedMotion();
+  const { settleSteps, nudgePx } = useA11ySettings();
+  /** With motion reduced nothing draws on its own: whoever changes a ref calls this. Otherwise the next frame shows it. */
+  const redrawRef = useRef<() => void>(() => undefined);
+  /** The layout must be worked out again before the next still frame. */
+  const settleRef = useRef(true);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const nodesRef = useRef<Map<string, GraphNode>>(new Map());
@@ -75,17 +203,15 @@ export function NervefieldView() {
     | null
   >(null);
 
-  useEffect(() => {
-    const onKey = (ev: KeyboardEvent) => {
-      if (ev.key !== "p" && ev.key !== "P") return;
-      allPinnedRef.current = !allPinnedRef.current;
-      setPinned(allPinnedRef.current);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-    };
+  const togglePinned = useCallback(() => {
+    allPinnedRef.current = !allPinnedRef.current;
+    setPinned(allPinnedRef.current);
+    announceNow(allPinnedRef.current ? "Layout pinned" : "Layout let go");
   }, []);
+  // Not a bare letter: those must stay free for typing a name in the graph (2.1.4).
+  useShortcut(SHORTCUTS.pinLayout, togglePinned);
+
+  const model = useMemo(() => buildNerves(devices, connections), [devices, connections]);
 
   // rebuild the graph model whenever real data changes, keeping existing node positions
   useEffect(() => {
@@ -102,86 +228,110 @@ export function NervefieldView() {
       return { x: 420 + Math.cos(angle) * radius, y: 300 + Math.sin(angle) * radius };
     };
 
-    const place = (id: string, label: string, kind: GraphNode["kind"], r: number, extra: Partial<GraphNode> = {}) => {
-      const prior = existing.get(id);
+    for (const spec of model.nodes) {
+      const prior = existing.get(spec.id);
       const p = prior ?? { ...spawnPosition(), vx: 0, vy: 0 };
-      next.set(id, { id, label, kind, r, x: p.x, y: p.y, vx: p.vx, vy: p.vy, pinned: prior?.pinned, ...extra });
-    };
-
-    const selfDevice = devices.find((d) => d.isSelf);
-    place("self", (selfDevice?.hostname ?? "") || "This machine", "self", 24);
-
-    for (const d of devices) {
-      if (d.isSelf) continue;
-      place(`dev:${d.ip}`, d.hostname || d.ip, "device", d.isGateway ? 20 : 13, { device: d });
+      next.set(spec.id, { ...spec, x: p.x, y: p.y, vx: p.vx, vy: p.vy, pinned: prior?.pinned });
     }
-
-    const byIp = new Map(devices.map((d) => [d.ip, d]));
-    const processGroups = groupByProcess(connections);
-    let anyExternal = false;
-    let orbitIndex = 0;
-    for (const [key, conns] of processGroups) {
-      const [pidStr, ...rest] = key.split(":");
-      place(`proc:${key}`, rest.join(":"), "process", 9, {
-        process: { pid: Number(pidStr), processName: rest.join(":"), connections: conns },
-        orbitIndex: orbitIndex++,
-      });
-      if (conns.some((c) => !byIp.has(c.remoteIp))) anyExternal = true;
-    }
-    if (anyExternal) {
-      place("internet", "the internet", "internet", 22, { anchorFx: 0.88, anchorFy: 0.82 });
-    }
-
     nodesRef.current = next;
-
-    const edges: GraphEdge[] = [];
-    for (const d of devices) {
-      if (d.isSelf) continue;
-      const id = `dev:${d.ip}`;
-      const seed = hashSeed(id);
-      edges.push({
-        id: `disc:${id}`,
-        a: "self",
-        b: id,
-        kind: "discovery",
-        cat: portCategory(d.ports[0]?.number),
-        connections: [],
-        bend: (seed % 200) / 1000 - 0.1,
-        seed,
-      });
-    }
-    for (const [key, conns] of processGroups) {
-      const procId = `proc:${key}`;
-      const byDest = new Map<string, Connection[]>();
-      for (const c of conns) {
-        const destId = byIp.has(c.remoteIp) ? `dev:${c.remoteIp}` : "internet";
-        const list = byDest.get(destId) ?? [];
-        list.push(c);
-        byDest.set(destId, list);
-      }
-      for (const [destId, list] of byDest) {
-        const id = `${procId}->${destId}`;
-        const seed = hashSeed(id);
-        edges.push({
-          id,
-          a: procId,
-          b: destId,
-          kind: "traffic",
-          cat: portCategory(list[0]?.remotePort),
-          connections: list,
-          bend: (seed % 200) / 1000 - 0.1,
-          seed,
-        });
-      }
-    }
-    edgesRef.current = edges;
+    edgesRef.current = model.edges;
 
     // Too many animated nerves at once reads as noise, not signal — only the busiest traffic edges
     // (by real connection count) get the full moving-particle treatment; the rest stay as quiet,
     // dim lines that still show the connection exists. The threshold is one of the tunable dials.
-    const traffic = edges.filter((e) => e.kind === "traffic").sort((a, b) => b.connections.length - a.connections.length);
+    const traffic = model.edges
+      .filter((e) => e.kind === "traffic")
+      .sort((a, b) => b.connections.length - a.connections.length);
     prominentRef.current = new Set(traffic.slice(0, settings.maxAnimatedTraffic).map((e) => e.id));
-  }, [devices, connections, settings.maxAnimatedTraffic]);
+    settleRef.current = true;
+    redrawRef.current();
+  }, [model, settings]);
+
+  const panelOpen = !!selectedNode || !!selectedEdge;
+
+  /** Moves what is under `id` inside the canvas, clear of the detail pane, when the view has been panned off it. */
+  const reveal = (id: string) => {
+    const canvas = canvasRef.current;
+    const e = model.edges.find((edge) => edge.id === id);
+    const ends = (e ? [e.a, e.b] : [id]).flatMap((end) => nodesRef.current.get(end) ?? []);
+    if (!canvas || ends.length === 0) return;
+    const margin = 60;
+    const fit = (at: number, size: number) => Math.max(0, margin - at) + Math.min(0, size - margin - at);
+    const mean = (pick: (n: GraphNode) => number) => ends.reduce((sum, n) => sum + pick(n), 0) / ends.length;
+    const right = canvas.clientWidth - (panelOpen ? PANEL_WIDTH : 0);
+    panRef.current = {
+      x: panRef.current.x + fit(mean((n) => n.x) + panRef.current.x, right),
+      y: panRef.current.y + fit(mean((n) => n.y) + panRef.current.y, canvas.clientHeight),
+    };
+    redrawRef.current();
+  };
+
+  const panBy = (dx: number, dy: number) => {
+    panRef.current = { x: panRef.current.x - dx * nudgePx, y: panRef.current.y - dy * nudgePx };
+    redrawRef.current();
+  };
+
+  /** Puts a device one step over and holds it there, as dropping it does; processes only orbit this machine. */
+  const nudge = (id: string, dx: number, dy: number) => {
+    const node = nodesRef.current.get(id);
+    if (!node || node.kind === "process") return;
+    node.x += dx * nudgePx;
+    node.y += dy * nudgePx;
+    node.vx = 0;
+    node.vy = 0;
+    node.pinned = true;
+    reveal(id);
+  };
+
+  const release = (id: string) => {
+    const node = nodesRef.current.get(id);
+    if (!node?.pinned) return;
+    node.pinned = false;
+    settleRef.current = true;
+    redrawRef.current();
+    announceNow(`${node.label} let go`);
+  };
+
+  const selectFromHit = useCallback(
+    (node: GraphNode | null, edge: GraphEdge | null) => {
+      if (node) {
+        setSelectedNode(node);
+        setSelectedEdge(null);
+      } else if (edge) {
+        setSelectedEdge(edge);
+        setSelectedNode(null);
+        const conn = edge.connections[0];
+        if (conn) void startListening.call({ connectionId: conn.id });
+      }
+    },
+    [startListening],
+  );
+
+  const items = useMemo(() => {
+    const names = new Map(model.nodes.map((n) => [n.id, n.label]));
+    return [
+      ...model.nodes.map((n) => ({ id: n.id, label: nodeLabel(n) })),
+      ...model.edges
+        .filter((e) => e.kind === "traffic")
+        .map((e) => ({
+          id: e.id,
+          label: `${names.get(e.a) ?? ""} to ${names.get(e.b) ?? ""}, ${CATEGORY_CUE[e.cat].name}, ${String(e.connections.length)} connections`,
+        })),
+    ];
+  }, [model]);
+  const marks = useActiveOptions({
+    label: "Nervefield: devices, processes and their traffic",
+    items,
+    selectedId: selectedNode?.id ?? selectedEdge?.id,
+    onActivate: (id) => {
+      selectFromHit(nodesRef.current.get(id) ?? null, model.edges.find((e) => e.id === id) ?? null);
+      announceNow("Details open. F6 goes to them.");
+    },
+    onActiveChange: reveal,
+    scroll: false,
+  });
+  /** The mark the keyboard is on, while it is in the graph. */
+  const keyboardId = marks.focused ? marks.activeId : undefined;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -198,7 +348,12 @@ export function NervefieldView() {
       canvas.height = rect.height * dpr;
     };
     resize();
-    window.addEventListener("resize", resize);
+    const onResize = () => {
+      resize();
+      settleRef.current = true;
+      redrawRef.current();
+    };
+    window.addEventListener("resize", onResize);
 
     const step = (dt: number) => {
       if (allPinnedRef.current) return;
@@ -291,12 +446,18 @@ export function NervefieldView() {
       return DEEPSEA.cyan;
     };
 
-    const draw = (t: number) => {
+    const draw = (now: number) => {
+      // Held at zero, the clock stops every orbit, breath and particle at once.
+      const t = reduced ? 0 : now;
       const s = settingsRef.current;
       const tsec = t / 1000;
-      const dt = Math.min(32, t - lastT) / 16;
-      lastT = t;
-      step(dt);
+      if (reduced) {
+        if (settleRef.current) for (let i = 0; i < settleSteps; i++) step(1);
+        settleRef.current = false;
+      } else {
+        step(Math.min(32, t - lastT) / 16);
+        lastT = t;
+      }
       orbitProcesses(t);
       ctx.save();
       ctx.scale(dpr, dpr);
@@ -318,7 +479,7 @@ export function NervefieldView() {
         const a = nodesRef.current.get(e.a);
         const b = nodesRef.current.get(e.b);
         if (!a || !b) continue;
-        const selected = selectedEdge?.id === e.id;
+        const selected = selectedEdge?.id === e.id || keyboardId === e.id;
         const isTraffic = e.kind === "traffic";
         // only the busiest traffic edges animate — the rest of real traffic still gets full colour,
         // just no particles, so the picture stays readable instead of 150 connections' worth of noise
@@ -342,14 +503,23 @@ export function NervefieldView() {
         ctx.stroke(path);
         ctx.restore();
         ctx.shadowBlur = 0;
-        ctx.globalAlpha = selected ? 1 : animated ? 0.85 : isTraffic ? 0.5 : 0.4;
+        ctx.globalAlpha = selected ? 1 : animated ? 0.85 : GRAPHIC_MIN_ALPHA;
         ctx.strokeStyle = color;
-        ctx.lineWidth = selected ? 1.3 : 0.7;
+        ctx.lineWidth = selected ? 2 : 1;
         ctx.stroke(path);
         ctx.globalAlpha = 1;
 
+        // the category's shape on the busiest nerves, so colour isn't the only thing that tells them apart
+        if (prominentRef.current.has(e.id)) {
+          const [gx, gy] = quadPoint(a.x, a.y, b.x, b.y, bend, 0.5);
+          ctx.font = "11px 'IBM Plex Mono', monospace";
+          ctx.textAlign = "center";
+          ctx.fillStyle = color;
+          ctx.fillText(CATEGORY_CUE[e.cat].glyph, gx, gy + 4);
+        }
+
         // bidirectional particles — real traffic flowing both ways along the nerve
-        if (animated) {
+        if (animated && !reduced) {
           ctx.save();
           ctx.globalCompositeOperation = "lighter";
           const lapsPerSec = (0.2 + Math.min(e.connections.length, 6) * 0.05) * s.speed;
@@ -377,7 +547,7 @@ export function NervefieldView() {
 
       for (const n of nodesRef.current.values()) {
         const selected = selectedNode?.id === n.id;
-        const hovered = hoverId === n.id;
+        const hovered = hoverId === n.id || keyboardId === n.id;
         const color = nodeColor(n);
         const breathe = n.kind === "process" ? 1 : 1 + Math.sin(tsec * 1.6 + n.r) * 0.04;
 
@@ -445,14 +615,19 @@ export function NervefieldView() {
       }
       ctx.restore(); // undo pan translate
       ctx.restore(); // undo dpr scale
-      raf = requestAnimationFrame(draw);
+      if (!reduced) raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
+    redrawRef.current = () => {
+      if (!reduced) return;
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(draw);
+    };
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener("resize", resize);
+      window.removeEventListener("resize", onResize);
     };
-  }, [selectedNode, selectedEdge, hoverId]);
+  }, [selectedNode, selectedEdge, hoverId, keyboardId, reduced, settleSteps]);
 
   /** Screen (client) coordinates to graph-world coordinates — undoes the pan offset. */
   const toWorld = useCallback((clientX: number, clientY: number) => {
@@ -462,44 +637,32 @@ export function NervefieldView() {
     return { x: clientX - rect.left - panRef.current.x, y: clientY - rect.top - panRef.current.y };
   }, []);
 
-  const hitTest = useCallback((clientX: number, clientY: number) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return { node: null as GraphNode | null, edge: null as GraphEdge | null };
-    const { x, y } = toWorld(clientX, clientY);
-    for (const n of nodesRef.current.values()) {
-      if (Math.hypot(n.x - x, n.y - y) <= n.r + 4) return { node: n, edge: null };
-    }
-    let bestEdge: GraphEdge | null = null;
-    let bestD = 8;
-    for (const e of edgesRef.current) {
-      const a = nodesRef.current.get(e.a);
-      const b = nodesRef.current.get(e.b);
-      if (!a || !b) continue;
-      for (let i = 0; i <= 16; i++) {
-        const [px, py] = quadPoint(a.x, a.y, b.x, b.y, e.bend * settingsRef.current.curve, i / 16);
-        const d = Math.hypot(px - x, py - y);
-        if (d < bestD) {
-          bestD = d;
-          bestEdge = e;
+  const hitTest = useCallback(
+    (clientX: number, clientY: number) => {
+      const canvas = canvasRef.current;
+      if (!canvas) return { node: null as GraphNode | null, edge: null as GraphEdge | null };
+      const { x, y } = toWorld(clientX, clientY);
+      for (const n of nodesRef.current.values()) {
+        if (Math.hypot(n.x - x, n.y - y) <= n.r + 4) return { node: n, edge: null };
+      }
+      let bestEdge: GraphEdge | null = null;
+      let bestD = 8;
+      for (const e of edgesRef.current) {
+        const a = nodesRef.current.get(e.a);
+        const b = nodesRef.current.get(e.b);
+        if (!a || !b) continue;
+        for (let i = 0; i <= 16; i++) {
+          const [px, py] = quadPoint(a.x, a.y, b.x, b.y, e.bend * settingsRef.current.curve, i / 16);
+          const d = Math.hypot(px - x, py - y);
+          if (d < bestD) {
+            bestD = d;
+            bestEdge = e;
+          }
         }
       }
-    }
-    return { node: null, edge: bestEdge };
-  }, [toWorld]);
-
-  const selectFromHit = useCallback(
-    (node: GraphNode | null, edge: GraphEdge | null) => {
-      if (node) {
-        setSelectedNode(node);
-        setSelectedEdge(null);
-      } else if (edge) {
-        setSelectedEdge(edge);
-        setSelectedNode(null);
-        const conn = edge.connections[0];
-        if (conn) void startListening.call({ connectionId: conn.id });
-      }
+      return { node: null, edge: bestEdge };
     },
-    [startListening],
+    [toWorld],
   );
 
   const DRAG_THRESHOLD = 4;
@@ -545,6 +708,7 @@ export function NervefieldView() {
       } else {
         panRef.current = { x: drag.startPanX + dx, y: drag.startPanY + dy };
       }
+      redrawRef.current();
     },
     [hitTest, toWorld],
   );
@@ -565,6 +729,7 @@ export function NervefieldView() {
       } else if (drag.kind === "node") {
         // let go after an actual drag: it sticks exactly there instead of springing back
         drag.node.pinned = true;
+        redrawRef.current();
       }
     },
     [hitTest, selectFromHit],
@@ -573,13 +738,17 @@ export function NervefieldView() {
   const onCanvasDoubleClick = useCallback(
     (ev: React.MouseEvent<HTMLCanvasElement>) => {
       const { node } = hitTest(ev.clientX, ev.clientY);
-      if (node?.pinned) node.pinned = false;
+      if (!node?.pinned) return;
+      node.pinned = false;
+      settleRef.current = true;
+      redrawRef.current();
     },
     [hitTest],
   );
 
   const onWheel = useCallback((ev: React.WheelEvent<HTMLCanvasElement>) => {
     panRef.current = { x: panRef.current.x - ev.deltaX, y: panRef.current.y - ev.deltaY };
+    redrawRef.current();
   }, []);
 
   const closePanel = useCallback(() => {
@@ -588,75 +757,113 @@ export function NervefieldView() {
       setSelectedEdge(null);
       void stopListening.call({});
     }
+    focusMainPane();
   }, [selectedEdge, stopListening]);
+  useShortcut("Escape", closePanel, { enabled: panelOpen });
 
-  const panelOpen = !!selectedNode || !!selectedEdge;
   const lastSample = listening?.samples.at(-1);
 
   return (
     <div style={{ position: "relative", flex: 1, overflow: "hidden" }}>
-      <canvas
-        ref={canvasRef}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onDoubleClick={onCanvasDoubleClick}
-        onWheel={onWheel}
-        style={{
-          position: "absolute",
-          inset: 0,
-          width: "100%",
-          height: "100%",
-          cursor: draggingNode ? "grabbing" : hoverId ? "pointer" : "grab",
-          touchAction: "none",
-        }}
-      />
+      <Pane main label="Nervefield graph" style={{ position: "absolute", inset: 0 }}>
+        <canvas
+          ref={canvasRef}
+          aria-hidden="true"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onDoubleClick={onCanvasDoubleClick}
+          onWheel={onWheel}
+          style={{
+            position: "absolute",
+            inset: 0,
+            width: "100%",
+            height: "100%",
+            cursor: draggingNode ? "grabbing" : hoverId ? "pointer" : "grab",
+            touchAction: "none",
+          }}
+        />
 
-      <button
-        type="button"
-        onClick={() => {
-          allPinnedRef.current = !allPinnedRef.current;
-          setPinned(allPinnedRef.current);
-        }}
-        style={{
-          position: "absolute",
-          top: 14,
-          left: 14,
-          padding: "6px 12px",
-          borderRadius: 999,
-          border: `1px solid ${pinned ? DEEPSEA.amber : "rgba(255,255,255,0.2)"}`,
-          background: pinned ? "rgba(255,184,107,0.15)" : "rgba(8,11,18,0.6)",
-          color: pinned ? DEEPSEA.amber : DEEPSEA.inkDim,
-          fontFamily: "'IBM Plex Mono', monospace",
-          fontSize: 11,
-          cursor: "pointer",
-          backdropFilter: "blur(8px)",
-        }}
-      >
-        {pinned ? "Layout pinned (P)" : "Pin layout (P)"}
-      </button>
+        {/* The canvas as a list: focus sits here, the canvas draws the ring on the active mark. */}
+        <div
+          {...marks.listProps}
+          role={marks.listProps.role}
+          className="rn-marks"
+          style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "hidden" }}
+          onKeyDown={(event) => {
+            const step = STEPS[event.key];
+            const { activeId } = marks;
+            if (event.altKey || event.metaKey || activeId === undefined) return;
+            if (step && event.ctrlKey !== event.shiftKey) {
+              event.preventDefault();
+              if (event.ctrlKey) panBy(...step);
+              else nudge(activeId, ...step);
+            } else if (event.key === "Delete") {
+              event.preventDefault();
+              release(activeId);
+            } else {
+              marks.listProps.onKeyDown(event);
+            }
+          }}
+        >
+          {items.map((item) => (
+            <div key={item.id} {...marks.optionProps(item.id)} className="ma-visually-hidden" />
+          ))}
+        </div>
 
-      <aside
+        <div style={{ position: "absolute", left: 14, bottom: 14 }}>
+          <MoveButtons what="the view" onMove={panBy} />
+        </div>
+
+        <button
+          type="button"
+          aria-pressed={pinned}
+          aria-keyshortcuts="Alt+P"
+          className="rn-target"
+          onClick={togglePinned}
+          style={{
+            position: "absolute",
+            top: 14,
+            left: 14,
+            padding: "6px 12px",
+            borderRadius: 999,
+            border: `1px solid ${pinned ? DEEPSEA.amber : DEEPSEA.inkDim}`,
+            background: pinned ? "rgba(255,184,107,0.15)" : "rgba(8,11,18,0.6)",
+            color: pinned ? DEEPSEA.amber : DEEPSEA.inkDim,
+            fontFamily: "'IBM Plex Mono', monospace",
+            fontSize: 11,
+            cursor: "pointer",
+            backdropFilter: "blur(8px)",
+          }}
+        >
+          {`Pin layout (${SHORTCUTS.pinLayout})`}
+        </button>
+      </Pane>
+
+      <Pane
+        label="Nervefield details"
+        inert={!panelOpen}
         style={{
           position: "absolute",
           top: 0,
           bottom: 0,
           right: 0,
-          width: 320,
+          width: PANEL_WIDTH,
           padding: "20px 22px",
-          background: "rgba(8, 11, 18, 0.82)",
+          background: "rgba(8, 11, 18, 0.94)",
           backdropFilter: "blur(16px)",
           borderLeft: `1px solid rgba(43, 233, 200, 0.18)`,
           color: DEEPSEA.ink,
           fontFamily: "'IBM Plex Mono', monospace",
           overflowY: "auto",
           transform: panelOpen ? "translateX(0)" : "translateX(100%)",
-          transition: "transform 220ms ease",
+          transition: reduced ? "none" : "transform 220ms ease",
           boxShadow: "-24px 0 48px rgba(0,0,0,0.35)",
         }}
       >
         <button
           type="button"
+          className="rn-target"
           onClick={closePanel}
           style={{
             position: "absolute",
@@ -668,37 +875,52 @@ export function NervefieldView() {
             cursor: "pointer",
             fontSize: 16,
           }}
-          aria-label="Close"
+          aria-label="Close Nervefield details"
         >
           ×
         </button>
 
         {selectedNode ? (
           <>
-            <div style={{ fontFamily: "'Instrument Serif', serif", fontStyle: "italic", fontSize: 22, marginBottom: 4 }}>
+            <div
+              style={{ fontFamily: "'Instrument Serif', serif", fontStyle: "italic", fontSize: 22, marginBottom: 4 }}
+            >
               {selectedNode.label}
             </div>
-            <div style={{ fontSize: 11, color: DEEPSEA.inkDim, marginBottom: 16, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+            <div
+              style={{
+                fontSize: 11,
+                color: DEEPSEA.inkDim,
+                marginBottom: 16,
+                textTransform: "uppercase",
+                letterSpacing: "0.08em",
+              }}
+            >
               {selectedNode.kind === "self"
                 ? "this machine"
                 : selectedNode.kind === "process"
                   ? "live process"
                   : selectedNode.kind === "internet"
                     ? "aggregate"
-                    : selectedNode.device?.deviceType ?? "device"}
+                    : (selectedNode.device?.deviceType ?? "device")}
             </div>
             {selectedNode.device ? (
-              <dl style={{ fontSize: 13, lineHeight: 2 }}>
+              <div style={{ fontSize: 13, lineHeight: 2 }}>
                 <div>IP: {selectedNode.device.ip}</div>
                 <div>MAC: {selectedNode.device.mac || "—"}</div>
                 <div>Vendor: {selectedNode.device.vendor || "—"}</div>
                 <div>Sources: {selectedNode.device.sources.join(", ") || "—"}</div>
-                <div>Ports: {selectedNode.device.ports.map((p) => `${String(p.number)}/${p.service}`).join(", ") || "none seen"}</div>
-              </dl>
+                <div>
+                  Ports:{" "}
+                  {selectedNode.device.ports.map((p) => `${String(p.number)}/${p.service}`).join(", ") || "none seen"}
+                </div>
+              </div>
             ) : selectedNode.process ? (
               <div style={{ fontSize: 13, lineHeight: 1.8 }}>
                 <div>PID {selectedNode.process.pid}</div>
-                <div style={{ margin: "10px 0 4px", color: DEEPSEA.inkDim }}>{selectedNode.process.connections.length} connection(s):</div>
+                <div style={{ margin: "10px 0 4px", color: DEEPSEA.inkDim }}>
+                  {selectedNode.process.connections.length} connection(s):
+                </div>
                 <ul style={{ margin: 0, paddingLeft: 18 }}>
                   {selectedNode.process.connections.map((c) => (
                     <li key={c.id}>
@@ -708,28 +930,62 @@ export function NervefieldView() {
                 </ul>
               </div>
             ) : (
-              <div style={{ fontSize: 13, color: DEEPSEA.inkDim }}>This machine, scanned as itself.</div>
+              <div style={{ fontSize: 13, color: DEEPSEA.inkDim }}>
+                {selectedNode.kind === "self" ? "This machine, scanned as itself." : "Everything outside your network."}
+              </div>
+            )}
+            {selectedNode.kind === "process" ? null : (
+              <div style={{ marginTop: 16, display: "flex", gap: 8 }}>
+                <MoveButtons
+                  what={selectedNode.label}
+                  onMove={(dx, dy) => {
+                    nudge(selectedNode.id, dx, dy);
+                  }}
+                />
+                <button
+                  type="button"
+                  className="rn-target"
+                  onClick={() => {
+                    release(selectedNode.id);
+                  }}
+                  style={{
+                    borderRadius: 6,
+                    border: `1px solid ${DEEPSEA.inkDim}`,
+                    background: DEEPSEA.abyss,
+                    color: DEEPSEA.ink,
+                    cursor: "pointer",
+                  }}
+                >
+                  Let go
+                </button>
+              </div>
             )}
           </>
         ) : selectedEdge ? (
           <>
-            <div style={{ fontFamily: "'Instrument Serif', serif", fontStyle: "italic", fontSize: 22, marginBottom: 4 }}>
+            <div
+              style={{ fontFamily: "'Instrument Serif', serif", fontStyle: "italic", fontSize: 22, marginBottom: 4 }}
+            >
               Nerve detail
             </div>
-            <div style={{ fontSize: 11, color: CATEGORY_COLOR[selectedEdge.cat], marginBottom: 16, textTransform: "uppercase", letterSpacing: "0.08em" }}>
-              {selectedEdge.kind} · {selectedEdge.cat}
+            <div style={{ fontSize: 11, marginBottom: 16 }}>
+              {selectedEdge.kind} · <CategoryTag cat={selectedEdge.cat} />
             </div>
             {selectedEdge.kind === "discovery" ? (
-              <div style={{ fontSize: 13, color: DEEPSEA.inkDim }}>Discovered on the network — no active connection to it right now.</div>
+              <div style={{ fontSize: 13, color: DEEPSEA.inkDim }}>
+                Discovered on the network — no active connection to it right now.
+              </div>
             ) : (
               <div style={{ fontSize: 13, lineHeight: 1.8 }}>
-                <div style={{ color: DEEPSEA.inkDim }}>{selectedEdge.connections.length} connection(s) on this nerve.</div>
+                <div style={{ color: DEEPSEA.inkDim }}>
+                  {selectedEdge.connections.length} connection(s) on this nerve.
+                </div>
                 {listening && listening.connectionId === selectedEdge.connections[0]?.id ? (
                   <div style={{ marginTop: 14 }}>
                     <div style={{ color: DEEPSEA.inkDim, fontSize: 11, marginBottom: 6 }}>
                       Live I/O — {listening.processName} (real, sampled every second):
                     </div>
-                    <div style={{ display: "flex", gap: 2, alignItems: "flex-end", height: 48 }}>
+                    <div aria-hidden="true" style={{ display: "flex", gap: 2, alignItems: "flex-end", height: 48 }}>
                       {listening.samples.length === 0 ? (
                         <div style={{ color: DEEPSEA.inkDim, fontSize: 11 }}>listening…</div>
                       ) : (
@@ -760,7 +1016,7 @@ export function NervefieldView() {
             )}
           </>
         ) : null}
-      </aside>
+      </Pane>
     </div>
   );
 }

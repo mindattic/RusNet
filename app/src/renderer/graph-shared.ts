@@ -1,5 +1,6 @@
 import type { StateOf } from "@mindattic/electron-bridge/contract";
 import type contract from "../../contract";
+import { DEEPSEA } from "./a11y/tokens";
 
 type Contract = typeof contract;
 export type Device = StateOf<Contract, "network.devices">[number];
@@ -15,7 +16,7 @@ export const SETTINGS_DEFAULTS: GraphSettings = {
   maxAnimatedTraffic: 18,
 };
 
-export const SETTINGS_SLIDERS: { key: keyof Omit<GraphSettings, "maxAnimatedTraffic">; label: string; min: number; max: number; step: number }[] = [
+export const SETTINGS_SLIDERS: { key: "magnetism" | "spring" | "curve" | "damping" | "speed"; label: string; min: number; max: number; step: number }[] = [
   { key: "magnetism", label: "Magnetism", min: 1200, max: 7000, step: 100 },
   { key: "spring", label: "Spring", min: 0.004, max: 0.03, step: 0.001 },
   { key: "curve", label: "Curve", min: 0.3, max: 2.2, step: 0.05 },
@@ -33,18 +34,7 @@ export type EdgeCategory = "control" | "smb" | "rdp" | "print" | "db" | "web";
  * not app chrome — the house tokens (chrome/accent/good/warn/bad/other) have no "six traffic
  * categories" slot to begin with.
  */
-export const DEEPSEA = {
-  abyss: "#04060b",
-  abyssDeep: "#010208",
-  cyan: "#2be9c8",
-  amber: "#ffb86b",
-  coral: "#ff6b6b",
-  violet: "#b48cff",
-  steel: "#6ba3ff",
-  slate: "#8a94a6",
-  ink: "#eef2f6",
-  inkDim: "#90a0ad",
-};
+export { DEEPSEA };
 
 export const CATEGORY_COLOR: Record<EdgeCategory, string> = {
   control: DEEPSEA.cyan,

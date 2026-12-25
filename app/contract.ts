@@ -95,9 +95,24 @@ const GRAPH_SETTINGS_SHAPE = {
   speed: t.number().describe("Particle flow-speed multiplier."),
   maxAnimatedTraffic: t.integer().describe("How many of the busiest traffic edges get moving particles; the rest render as plain lines."),
 };
-const GraphSettings = t.object(GRAPH_SETTINGS_SHAPE).named("GraphSettings");
+// Accessibility settings, absent until the user changes one; the defaults are A11Y_DEFAULTS in the renderer's a11y/settings.ts.
+const A11Y_SETTINGS_SHAPE = {
+  motion: t.enum(["system", "reduce", "full"]).describe("Whether views may animate; system follows prefers-reduced-motion."),
+  announceIntervalMs: t.integer().describe("The least time between two screen-reader announcements."),
+  settleSteps: t.integer().describe("Physics ticks run at once to lay the graph out when motion is reduced."),
+  nudgePx: t.integer().describe("How far one key press or button moves a node or the view."),
+};
+const GraphSettings = t
+  .object({
+    ...GRAPH_SETTINGS_SHAPE,
+    motion: t.optional(A11Y_SETTINGS_SHAPE.motion),
+    announceIntervalMs: t.optional(A11Y_SETTINGS_SHAPE.announceIntervalMs),
+    settleSteps: t.optional(A11Y_SETTINGS_SHAPE.settleSteps),
+    nudgePx: t.optional(A11Y_SETTINGS_SHAPE.nudgePx),
+  })
+  .named("GraphSettings");
 const GraphSettingsPatch = t
-  .object(Object.fromEntries(Object.entries(GRAPH_SETTINGS_SHAPE).map(([key, schema]) => [key, t.optional(schema)])))
+  .object(Object.fromEntries(Object.entries({ ...GRAPH_SETTINGS_SHAPE, ...A11Y_SETTINGS_SHAPE }).map(([key, schema]) => [key, t.optional(schema)])))
   .named("GraphSettingsPatch");
 
 export default defineContract({

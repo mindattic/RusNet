@@ -1,0 +1,113 @@
+/* The accessibility layer's own elements: page frame, panes, skip button, shortcut list and hex grid. */
+.rn-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.rn-pane:focus-visible {
+  outline: var(--ma-focus-ring);
+  outline-offset: -2px;
+}
+
+/* Out of the way until the keyboard reaches it, then above everything the page draws (2.4.11). */
+.rn-skip {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 20;
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--ma-control-border);
+  border-radius: 8px;
+  background: var(--ma-surface);
+}
+.rn-skip:not(:focus-within) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* The Motion setting reaches the kit's transitions too; the kit itself follows only the system. */
+[data-motion="reduce"] {
+  --ma-motion-fast: 0ms;
+  --ma-motion-normal: 0ms;
+  --ma-motion-slow: 0ms;
+}
+
+.rn-keys {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.rn-keys th,
+.rn-keys td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--ma-chrome-border);
+  text-align: left;
+  vertical-align: top;
+}
+.rn-keys thead th {
+  color: var(--ma-muted);
+}
+
+/* Marks in a graph: the listbox holds focus, so the ring goes on the active mark. */
+.rn-marks:focus-visible {
+  outline: var(--ma-focus-ring);
+  outline-offset: -2px;
+}
+
+/* 2.5.8: a pointer target is at least 24 by 24 px. */
+.rn-target {
+  min-width: 24px;
+  min-height: 24px;
+}
+
+.rn-hex {
+  --rn-hex-byte: 24px;
+  height: 100%;
+  overflow: auto;
+  background: var(--ma-surface);
+  color: var(--ma-text);
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 13px;
+}
+.rn-hex__row {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: flex;
+  align-items: center;
+}
+.rn-hex__offset {
+  padding: 0 12px 0 8px;
+  color: var(--ma-muted);
+}
+.rn-hex__byte {
+  width: var(--rn-hex-byte);
+  line-height: 24px;
+  text-align: center;
+  cursor: pointer;
+}
+/* Underlined as well as coloured: the field's bytes don't depend on colour. */
+.rn-hex__byte.is-marked {
+  background: var(--ma-accent);
+  color: var(--ma-on-accent);
+  text-decoration: underline;
+}
+.rn-hex.is-focused .rn-hex__byte.is-active {
+  outline: var(--ma-focus-ring);
+  outline-offset: -2px;
+}
+.rn-hex.is-focused .rn-hex__byte.is-marked.is-active {
+  outline-color: var(--ma-on-accent);
+}
+.rn-hex__text {
+  padding: 0 8px 0 16px;
+  white-space: pre;
+}

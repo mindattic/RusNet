@@ -1,5 +1,11 @@
-import { Fragment, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { announceNow } from "../a11y/announcer";
+import { CATEGORY_CUE } from "../a11y/category";
+import { Pane } from "../a11y/panes";
+import { GRAPHIC_MIN_ALPHA } from "../a11y/tokens";
+import { useActiveCell } from "../a11y/useActiveCell";
 import { host } from "../host";
+import { EdgeDetail } from "./EdgeDetail";
 import { CATEGORY_COLOR, DEEPSEA, buildFlowGraph, type FlowEdge } from "../graph-shared";
 
 const MAX_PROCESSES = 40;
@@ -7,6 +13,7 @@ const MAX_DESTINATIONS = 24;
 const CELL = 26;
 const ROW_LABEL_W = 180;
 const COL_LABEL_H = 120;
+const PAGE_ROWS = 10;
 
 export function MatrixView() {
   const devices = host.useHostState("network.devices", []);
@@ -29,72 +36,111 @@ export function MatrixView() {
     return { rows, cols, cellByKey, maxWeight };
   }, [devices, connections]);
 
+  // Kept by id, not position: the rows are ranked by traffic, so they change places as it changes.
+  const [at, setAt] = useState<{ row?: string; col?: string }>({});
+  const active = {
+    row: Math.max(
+      0,
+      rows.findIndex((r) => r.id === at.row),
+    ),
+    col: Math.max(
+      0,
+      cols.findIndex((c) => c.id === at.col),
+    ),
+  };
+  const edgeAt = (row: number, col: number) => cellByKey.get(`${rows[row]?.id ?? ""}|${cols[col]?.id ?? ""}`);
+  const { focused, cellId, gridProps } = useActiveCell({
+    label: "Connections, processes by destinations",
+    size: { rows: rows.length, cols: cols.length, page: PAGE_ROWS },
+    cell: active,
+    onMove: ({ row, col }) => {
+      setAt({ row: rows[row]?.id, col: cols[col]?.id });
+    },
+    onActivate: ({ row, col }) => {
+      const edge = edgeAt(row, col);
+      if (edge) setSelected(edge);
+      else announceNow("No connections here");
+    },
+  });
+
+  const activeDomId = cellId(active.row, active.col);
+  useEffect(() => {
+    if (focused) document.getElementById(activeDomId)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [focused, activeDomId]);
+
+  const template = `${String(ROW_LABEL_W)}px repeat(${String(cols.length)}, ${String(CELL)}px)`;
+  const sticky = { position: "sticky", background: DEEPSEA.abyssDeep } as const;
+
   return (
     <div style={{ position: "relative", flex: 1, display: "flex", overflow: "hidden" }}>
-      <div
+      {/* Nothing here moves on its own, so there is no animation for reduced motion to stop. */}
+      <Pane
+        main
+        label="Traffic matrix"
         style={{
           flex: 1,
           overflow: "auto",
-          background: `radial-gradient(ellipse at 50% 0%, #0a1018 0%, ${DEEPSEA.abyss} 55%, ${DEEPSEA.abyssDeep} 100%)`,
+          // The sticky headers must not cover the cell the keyboard moves to (2.4.11).
+          scrollPadding: `${String(COL_LABEL_H + 8)}px 8px 8px ${String(ROW_LABEL_W + 8)}px`,
+          background: `radial-gradient(ellipse at 50% 0%, ${DEEPSEA.abyssGlow} 0%, ${DEEPSEA.abyss} 55%, ${DEEPSEA.abyssDeep} 100%)`,
           padding: 24,
         }}
       >
         <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: `${String(ROW_LABEL_W)}px repeat(${String(cols.length)}, ${String(CELL)}px)`,
-            gridTemplateRows: `${String(COL_LABEL_H)}px repeat(${String(rows.length)}, ${String(CELL)}px)`,
-            width: "max-content",
-            fontFamily: "'IBM Plex Mono', monospace",
-            fontSize: 11,
-          }}
+          {...gridProps}
+          className="rn-marks"
+          style={{ width: "max-content", fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}
         >
-          <div style={{ position: "sticky", top: 0, left: 0, zIndex: 3, background: DEEPSEA.abyssDeep }} />
-          {cols.map((c, ci) => (
-            <div
-              key={c.id}
-              style={{
-                position: "sticky",
-                top: 0,
-                zIndex: 2,
-                background: DEEPSEA.abyssDeep,
-                display: "flex",
-                alignItems: "flex-end",
-                justifyContent: "center",
-                gridColumn: ci + 2,
-              }}
-            >
-              <span
-                style={{
-                  writingMode: "vertical-rl",
-                  transform: "rotate(180deg)",
-                  color: DEEPSEA.inkDim,
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  maxHeight: COL_LABEL_H - 10,
-                  paddingBottom: 6,
-                }}
-              >
-                {c.label}
-              </span>
+          <div
+            role="row"
+            style={{
+              display: "grid",
+              gridTemplateColumns: template,
+              height: COL_LABEL_H,
+              ...sticky,
+              top: 0,
+              zIndex: 3,
+            }}
+          >
+            <div role="columnheader" style={{ ...sticky, left: 0, zIndex: 3 }}>
+              <span className="ma-visually-hidden">Process</span>
             </div>
-          ))}
+            {cols.map((c) => (
+              <div
+                key={c.id}
+                role="columnheader"
+                title={c.label}
+                style={{ display: "flex", alignItems: "flex-end", justifyContent: "center", height: COL_LABEL_H }}
+              >
+                <span
+                  style={{
+                    writingMode: "vertical-rl",
+                    transform: "rotate(180deg)",
+                    color: DEEPSEA.inkDim,
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    maxHeight: COL_LABEL_H - 10,
+                    paddingBottom: 6,
+                  }}
+                >
+                  {c.label}
+                </span>
+              </div>
+            ))}
+          </div>
 
           {rows.map((r, ri) => (
-            <Fragment key={r.id}>
+            <div key={r.id} role="row" style={{ display: "grid", gridTemplateColumns: template, height: CELL }}>
               <div
-                key={`${r.id}-label`}
+                role="rowheader"
+                title={r.label}
                 style={{
-                  position: "sticky",
+                  ...sticky,
                   left: 0,
                   zIndex: 2,
-                  background: DEEPSEA.abyssDeep,
-                  display: "flex",
-                  alignItems: "center",
-                  gridRow: ri + 2,
-                  gridColumn: 1,
                   color: DEEPSEA.ink,
+                  lineHeight: `${String(CELL)}px`,
                   whiteSpace: "nowrap",
                   overflow: "hidden",
                   textOverflow: "ellipsis",
@@ -104,79 +150,72 @@ export function MatrixView() {
                 {r.label}
               </div>
               {cols.map((c, ci) => {
-                const edge = cellByKey.get(`${r.id}|${c.id}`);
-                const isSelected = selected?.id === edge?.id;
-                const intensity = edge ? 0.15 + 0.85 * Math.sqrt(edge.weight / maxWeight) : 0;
-                const name = edge ? `${r.label} → ${c.label}: ${String(edge.weight)} connection(s)` : undefined;
-                // Only a cell with traffic is a control; an empty one is just space in the grid.
-                const Cell = edge ? "button" : "div";
+                const edge = edgeAt(ri, ci);
+                const share = edge ? Math.sqrt(edge.weight / maxWeight) : 0;
+                const isActive = focused && ri === active.row && ci === active.col;
+                const isSelected = edge !== undefined && selected?.id === edge.id;
+                const mark = CELL - 14 + 8 * share;
+                const name = edge
+                  ? `${r.label} to ${c.label}: ${String(edge.weight)} connection(s), ${CATEGORY_CUE[edge.cat].name}`
+                  : `${r.label} to ${c.label}: none`;
                 return (
-                  <Cell
+                  <div
                     key={c.id}
-                    type={edge ? "button" : undefined}
+                    id={cellId(ri, ci)}
+                    role="gridcell"
+                    tabIndex={-1}
                     aria-label={name}
-                    onClick={
-                      edge
-                        ? () => {
-                            setSelected(edge);
-                          }
-                        : undefined
-                    }
-                    title={name}
+                    aria-selected={isSelected}
+                    title={edge ? name : undefined}
+                    onPointerDown={() => {
+                      setAt({ row: r.id, col: c.id });
+                      if (edge) setSelected(edge);
+                    }}
                     style={{
-                      gridRow: ri + 2,
-                      gridColumn: ci + 2,
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
                       cursor: edge ? "pointer" : "default",
-                      padding: 0,
-                      border: "none",
-                      background: "none",
+                      outline: isActive ? "2px solid #ffffff" : "none",
+                      outlineOffset: -1,
                     }}
                   >
                     {edge ? (
+                      // Size says how much as well as strength of colour, and the shape says what kind.
                       <div
+                        aria-hidden="true"
                         style={{
-                          width: CELL - 6,
-                          height: CELL - 6,
+                          display: "grid",
+                          placeItems: "center",
+                          width: mark,
+                          height: mark,
                           borderRadius: 4,
+                          color: DEEPSEA.abyssDeep,
+                          fontSize: 10,
                           background: CATEGORY_COLOR[edge.cat],
-                          opacity: intensity,
-                          boxShadow: isSelected ? `0 0 0 2px #ffffff` : `0 0 8px ${CATEGORY_COLOR[edge.cat]}`,
+                          opacity: GRAPHIC_MIN_ALPHA + (1 - GRAPHIC_MIN_ALPHA) * share,
+                          boxShadow: isSelected ? "0 0 0 2px #ffffff" : "none",
                         }}
-                      />
+                      >
+                        {CATEGORY_CUE[edge.cat].glyph}
+                      </div>
                     ) : null}
-                  </Cell>
+                  </div>
                 );
               })}
-            </Fragment>
+            </div>
           ))}
         </div>
-      </div>
+      </Pane>
 
       {selected ? (
-        <aside
-          style={{
-            width: 280,
-            padding: "20px 22px",
-            background: "rgba(8, 11, 18, 0.9)",
-            borderLeft: `1px solid rgba(43, 233, 200, 0.18)`,
-            color: DEEPSEA.ink,
-            fontFamily: "'IBM Plex Mono', monospace",
+        <EdgeDetail
+          title="Cell detail"
+          edge={selected}
+          onClose={() => {
+            setSelected(null);
           }}
-        >
-          <div style={{ fontFamily: "'Instrument Serif', serif", fontStyle: "italic", fontSize: 20, marginBottom: 6 }}>Cell detail</div>
-          <div style={{ fontSize: 11, color: CATEGORY_COLOR[selected.cat], textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 14 }}>
-            {selected.cat}
-          </div>
-          <div style={{ fontSize: 13, lineHeight: 1.8 }}>
-            <div>{selected.fromId.slice(2)}</div>
-            <div style={{ color: DEEPSEA.inkDim }}>→</div>
-            <div>{selected.toId === "d:internet" ? "the internet" : selected.toId.slice(2)}</div>
-            <div style={{ marginTop: 10, color: DEEPSEA.inkDim }}>{selected.weight} connection(s)</div>
-          </div>
-        </aside>
+        />
       ) : null}
     </div>
   );

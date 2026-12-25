@@ -1,5 +1,11 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { CATEGORY_CUE } from "../a11y/category";
+import { usePrefersReducedMotion } from "../a11y/motion";
+import { Pane } from "../a11y/panes";
+import { GRAPHIC_MIN_ALPHA } from "../a11y/tokens";
+import { useActiveOptions } from "../a11y/useActiveOptions";
 import { host } from "../host";
+import { EdgeDetail, edgeLabel } from "./EdgeDetail";
 import { CATEGORY_COLOR, DEEPSEA, buildFlowGraph, type FlowBox, type FlowEdge } from "../graph-shared";
 
 const MAX_PROCESSES = 30;
@@ -14,6 +20,8 @@ export function FlowView() {
   const [positions, setPositions] = useState<Map<string, { x: number; y: number }>>(new Map());
   const [selected, setSelected] = useState<FlowEdge | null>(null);
 
+  const reduced = usePrefersReducedMotion();
+
   const { leftBoxes, rightBoxes, curves } = useMemo(() => {
     const { processes, destinations, edges } = buildFlowGraph(devices, connections);
     const topLeft = processes.slice(0, MAX_PROCESSES);
@@ -23,9 +31,21 @@ export function FlowView() {
     return {
       leftBoxes: topLeft,
       rightBoxes: topRight,
-      curves: edges.filter((e) => leftIds.has(e.fromId) && rightIds.has(e.toId)),
+      // By id, so new data adds and drops curves without shuffling the ones a keyboard user is stepping through.
+      curves: edges
+        .filter((e) => leftIds.has(e.fromId) && rightIds.has(e.toId))
+        .sort((a, b) => a.id.localeCompare(b.id)),
     };
   }, [devices, connections]);
+
+  const marks = useActiveOptions({
+    label: "Traffic flows, process to destination",
+    items: curves.map((c) => ({ id: c.id, label: edgeLabel(c, devices) })),
+    selectedId: selected?.id,
+    onActivate: (id) => {
+      setSelected(curves.find((c) => c.id === id) ?? null);
+    },
+  });
 
   useLayoutEffect(() => {
     const measure = () => {
@@ -80,90 +100,133 @@ export function FlowView() {
       }}
     >
       <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b.label}</span>
-      <span style={{ color: CATEGORY_COLOR[b.cat], fontSize: 11, flexShrink: 0 }}>{b.count}</span>
+      <span style={{ color: CATEGORY_COLOR[b.cat], fontSize: 11, flexShrink: 0 }} title={CATEGORY_CUE[b.cat].name}>
+        <span aria-hidden="true">{CATEGORY_CUE[b.cat].glyph}</span> {b.count}
+      </span>
     </div>
   );
 
   return (
     <div style={{ position: "relative", flex: 1, display: "flex", overflow: "hidden" }}>
-      <div
-        ref={containerRef}
+      <Pane
+        main
+        label="Flow graph"
         style={{
-          position: "relative",
           flex: 1,
           overflow: "auto",
-          background: `radial-gradient(ellipse at 50% 0%, #0a1018 0%, ${DEEPSEA.abyss} 55%, ${DEEPSEA.abyssDeep} 100%)`,
+          background: `radial-gradient(ellipse at 50% 0%, ${DEEPSEA.abyssGlow} 0%, ${DEEPSEA.abyss} 55%, ${DEEPSEA.abyssDeep} 100%)`,
           padding: "24px 60px",
         }}
       >
-        <svg style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}>
-          <defs>
-            <style>{`@keyframes flowdash { to { stroke-dashoffset: -32; } }`}</style>
-          </defs>
-          {curves.map((c) => {
-            const from = positions.get(c.fromId);
-            const to = positions.get(c.toId);
-            if (!from || !to) return null;
-            const cx = (from.x + to.x) / 2;
-            const isSelected = selected?.id === c.id;
-            const color = isSelected ? "#ffffff" : CATEGORY_COLOR[c.cat];
-            const width = Math.min(6, 1 + Math.log2(c.weight + 1));
-            return (
-              <path
-                key={c.id}
-                d={`M ${String(from.x)} ${String(from.y)} C ${String(cx)} ${String(from.y)}, ${String(cx)} ${String(to.y)}, ${String(to.x)} ${String(to.y)}`}
-                fill="none"
-                stroke={color}
-                strokeWidth={isSelected ? width + 1.5 : width}
-                strokeOpacity={isSelected ? 0.95 : 0.45}
-                strokeDasharray="4 10"
-                style={{ animation: `flowdash ${String(Math.max(0.6, 3 / Math.sqrt(c.weight)))}s linear infinite`, pointerEvents: "stroke", cursor: "pointer" }}
-                onClick={() => {
-                  setSelected(c);
-                }}
-              />
-            );
-          })}
-        </svg>
-
-        <div style={{ position: "relative", display: "flex", justifyContent: "space-between", gap: 40 }}>
-          <div>
-            <div style={{ fontFamily: "'Instrument Serif', serif", fontStyle: "italic", fontSize: 16, color: DEEPSEA.inkDim, marginBottom: 10 }}>
-              Processes
-            </div>
-            {leftBoxes.map(renderBox)}
+        <div ref={containerRef} style={{ position: "relative" }}>
+          <div
+            {...marks.listProps}
+            className="rn-marks"
+            style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
+          >
+            <svg
+              role="none"
+              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}
+            >
+              <defs>
+                <style>{`@keyframes flowdash { to { stroke-dashoffset: -28; } }`}</style>
+              </defs>
+              {curves.map((c) => {
+                const from = positions.get(c.fromId);
+                const to = positions.get(c.toId);
+                if (!from || !to) return null;
+                const cx = (from.x + to.x) / 2;
+                const isActive = marks.focused && marks.activeId === c.id;
+                const isLit = isActive || selected?.id === c.id;
+                const color = isLit ? "#ffffff" : CATEGORY_COLOR[c.cat];
+                const width = Math.min(6, 1 + Math.log2(c.weight + 1));
+                return (
+                  <g key={c.id} {...marks.optionProps(c.id)}>
+                    <path
+                      d={`M ${String(from.x)} ${String(from.y)} C ${String(cx)} ${String(from.y)}, ${String(cx)} ${String(to.y)}, ${String(to.x)} ${String(to.y)}`}
+                      fill="none"
+                      stroke={color}
+                      strokeWidth={isActive ? width + 3 : isLit ? width + 1.5 : width}
+                      strokeOpacity={isLit ? 1 : GRAPHIC_MIN_ALPHA}
+                      strokeDasharray="4 10"
+                      style={{
+                        animation: reduced
+                          ? undefined
+                          : `flowdash ${String(Math.max(0.6, 3 / Math.sqrt(c.weight)))}s linear infinite`,
+                        pointerEvents: "stroke",
+                        cursor: "pointer",
+                      }}
+                      onClick={() => {
+                        marks.setActive(c.id);
+                        setSelected(c);
+                      }}
+                    />
+                    <text
+                      x={cx}
+                      y={(from.y + to.y) / 2}
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                      fontSize={11}
+                      fill={color}
+                    >
+                      {CATEGORY_CUE[c.cat].glyph}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
           </div>
-          <div>
-            <div style={{ fontFamily: "'Instrument Serif', serif", fontStyle: "italic", fontSize: 16, color: DEEPSEA.inkDim, marginBottom: 10, textAlign: "right" }}>
-              Destinations
+
+          <div
+            style={{
+              position: "relative",
+              display: "flex",
+              justifyContent: "space-between",
+              gap: 40,
+              pointerEvents: "none",
+            }}
+          >
+            <div>
+              <div
+                style={{
+                  fontFamily: "'Instrument Serif', serif",
+                  fontStyle: "italic",
+                  fontSize: 16,
+                  color: DEEPSEA.inkDim,
+                  marginBottom: 10,
+                }}
+              >
+                Processes
+              </div>
+              {leftBoxes.map(renderBox)}
             </div>
-            {rightBoxes.map(renderBox)}
+            <div>
+              <div
+                style={{
+                  fontFamily: "'Instrument Serif', serif",
+                  fontStyle: "italic",
+                  fontSize: 16,
+                  color: DEEPSEA.inkDim,
+                  marginBottom: 10,
+                  textAlign: "right",
+                }}
+              >
+                Destinations
+              </div>
+              {rightBoxes.map(renderBox)}
+            </div>
           </div>
         </div>
-      </div>
+      </Pane>
 
       {selected ? (
-        <aside
-          style={{
-            width: 280,
-            padding: "20px 22px",
-            background: "rgba(8, 11, 18, 0.9)",
-            borderLeft: `1px solid rgba(43, 233, 200, 0.18)`,
-            color: DEEPSEA.ink,
-            fontFamily: "'IBM Plex Mono', monospace",
+        <EdgeDetail
+          title="Flow detail"
+          edge={selected}
+          onClose={() => {
+            setSelected(null);
           }}
-        >
-          <div style={{ fontFamily: "'Instrument Serif', serif", fontStyle: "italic", fontSize: 20, marginBottom: 6 }}>Flow detail</div>
-          <div style={{ fontSize: 11, color: CATEGORY_COLOR[selected.cat], textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 14 }}>
-            {selected.cat}
-          </div>
-          <div style={{ fontSize: 13, lineHeight: 1.8 }}>
-            <div>{selected.fromId.slice(2)}</div>
-            <div style={{ color: DEEPSEA.inkDim }}>→</div>
-            <div>{selected.toId === "d:internet" ? "the internet" : selected.toId.slice(2)}</div>
-            <div style={{ marginTop: 10, color: DEEPSEA.inkDim }}>{selected.weight} connection(s)</div>
-          </div>
-        </aside>
+        />
       ) : null}
     </div>
   );

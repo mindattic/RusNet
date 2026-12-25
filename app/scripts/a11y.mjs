@@ -1,7 +1,7 @@
 /*
  * npm run a11y: the accessibility check every UI change must pass (docs/ARCHITECTURE-CAPTURE.md).
  *   1. ESLint, including the jsx-a11y rules.
- *   2. MaPalette token contrast in the dark and light themes: 4.5:1 for text, 3:1 for non-text.
+ *   2. MaPalette token contrast in the dark and light themes, and the graph views' own colours: 4.5:1 for text, 3:1 for non-text.
  *   3. axe-core (WCAG 2.2 A and AA) over every page in the registry of the built app, in both themes.
  * Exits non-zero on any violation. `npm run a11y -- --seed` adds an unlabelled button to each page, to prove it does.
  */
@@ -14,9 +14,11 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import axe from "axe-core";
 import { _electron } from "playwright-core";
+import { VIEW_PAIRS, contrastRatio } from "../src/renderer/a11y/tokens.ts";
 
 const require = createRequire(import.meta.url);
-const APP_DIR = fileURLToPath(new URL("..", import.meta.url));
+// No trailing separator: Electron never gets past "Debugger attached" when its app folder ends in one.
+const APP_DIR = join(fileURLToPath(new URL("..", import.meta.url)), ".");
 const SEED = process.argv.includes("--seed");
 const THEMES = ["dark", "light"];
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -90,6 +92,10 @@ function checkTokens() {
       }
     }
   }
+  for (const { name, front, back, minimum } of VIEW_PAIRS) {
+    const ratio = contrastRatio(front, back);
+    if (ratio < minimum) failures.push(`graph views: ${name} is ${ratio.toFixed(2)}:1, needs ${String(minimum)}:1`);
+  }
   return failures;
 }
 
@@ -132,7 +138,7 @@ async function audit(window_, name, found) {
 const STATES = {
   "/": async (page, check) => {
     for (const view of ["Nervefield", "Flow", "Matrix", "Sankey", "Pulse"]) {
-      await page.getByRole("button", { name: view, exact: true }).click();
+      await page.getByRole("tab", { name: view, exact: true }).click();
       await check(`/ ${view}`);
     }
     await page.getByRole("button", { name: /^Tune/ }).click();
@@ -171,6 +177,11 @@ async function checkPages() {
     const paths = await page.evaluate(() => JSON.parse(document.documentElement.dataset.pages));
     await page.evaluate(axe.source);
     for (const path of paths) {
+      // A page with a path parameter has no address of its own to visit; its STATES entry would have to open it.
+      if (path.includes(":") && !STATES[path]) {
+        found.push(`${path}: not checked, add a STATES entry that opens it`);
+        continue;
+      }
       await page.evaluate((to) => {
         location.hash = to;
       }, path);

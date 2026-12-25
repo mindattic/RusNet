@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { CATEGORY_CUE } from "../a11y/category";
+import { Pane } from "../a11y/panes";
+import { GRAPHIC_MIN_ALPHA } from "../a11y/tokens";
+import { useActiveOptions } from "../a11y/useActiveOptions";
 import { host } from "../host";
+import { EdgeDetail, edgeLabel } from "./EdgeDetail";
 import { CATEGORY_COLOR, DEEPSEA, buildFlowGraph, type FlowBox, type FlowEdge } from "../graph-shared";
 
 const MAX_PROCESSES = 20;
@@ -85,81 +90,127 @@ export function SankeyView() {
     return { leftPlaced, rightPlaced, ribbons };
   }, [devices, connections, size.h]);
 
+  const marks = useActiveOptions({
+    label: "Traffic ribbons, process to destination",
+    items: ribbons.map(({ edge }) => ({ id: edge.id, label: edgeLabel(edge, devices) })),
+    selectedId: selected?.id,
+    onActivate: (id) => {
+      setSelected(ribbons.find(({ edge }) => edge.id === id)?.edge ?? null);
+    },
+  });
+
   const rightX = size.w - RIGHT_X_FROM_END;
 
   return (
     <div style={{ position: "relative", flex: 1, display: "flex", overflow: "hidden" }}>
-      <div
+      {/* Nothing here moves on its own, so there is no animation for reduced motion to stop. */}
+      <Pane
+        main
+        label="Sankey graph"
         ref={containerRef}
         style={{
           position: "relative",
           flex: 1,
           overflow: "hidden",
-          background: `radial-gradient(ellipse at 50% 0%, #0a1018 0%, ${DEEPSEA.abyss} 55%, ${DEEPSEA.abyssDeep} 100%)`,
+          background: `radial-gradient(ellipse at 50% 0%, ${DEEPSEA.abyssGlow} 0%, ${DEEPSEA.abyss} 55%, ${DEEPSEA.abyssDeep} 100%)`,
         }}
       >
-        <svg width={size.w} height={size.h}>
-          {ribbons.map(({ edge, ly0, ly1, ry0, ry1 }) => {
-            const x1 = LEFT_X + BOX_W;
-            const x2 = rightX;
-            const cx = (x1 + x2) / 2;
-            const isSelected = selected?.id === edge.id;
-            const d = `M ${String(x1)} ${String(ly0)} C ${String(cx)} ${String(ly0)}, ${String(cx)} ${String(ry0)}, ${String(x2)} ${String(ry0)} L ${String(x2)} ${String(ry1)} C ${String(cx)} ${String(ry1)}, ${String(cx)} ${String(ly1)}, ${String(x1)} ${String(ly1)} Z`;
-            return (
-              <path
-                key={edge.id}
-                d={d}
-                fill={isSelected ? "#ffffff" : CATEGORY_COLOR[edge.cat]}
-                opacity={isSelected ? 0.75 : 0.35}
-                stroke={isSelected ? "#ffffff" : "none"}
-                style={{ cursor: "pointer" }}
-                onClick={() => {
-                  setSelected(edge);
-                }}
-              />
-            );
-          })}
-          {leftPlaced.map((p) => (
-            <g key={p.box.id}>
-              <rect x={LEFT_X} y={p.y0} width={BOX_W} height={Math.max(1, p.y1 - p.y0)} fill={CATEGORY_COLOR[p.box.cat]} />
-              <text x={LEFT_X - 8} y={(p.y0 + p.y1) / 2} textAnchor="end" dominantBaseline="middle" fontSize={11} fontFamily="'IBM Plex Mono', monospace" fill={DEEPSEA.ink}>
-                {p.box.label}
-              </text>
-            </g>
-          ))}
-          {rightPlaced.map((p) => (
-            <g key={p.box.id}>
-              <rect x={rightX} y={p.y0} width={BOX_W} height={Math.max(1, p.y1 - p.y0)} fill={CATEGORY_COLOR[p.box.cat]} />
-              <text x={rightX + BOX_W + 8} y={(p.y0 + p.y1) / 2} textAnchor="start" dominantBaseline="middle" fontSize={11} fontFamily="'IBM Plex Mono', monospace" fill={DEEPSEA.ink}>
-                {p.box.label}
-              </text>
-            </g>
-          ))}
-        </svg>
-      </div>
+        <div {...marks.listProps} className="rn-marks" style={{ position: "absolute", inset: 0 }}>
+          <svg role="none" width={size.w} height={size.h}>
+            {ribbons.map(({ edge, ly0, ly1, ry0, ry1 }) => {
+              const x1 = LEFT_X + BOX_W;
+              const x2 = rightX;
+              const cx = (x1 + x2) / 2;
+              const isActive = marks.focused && marks.activeId === edge.id;
+              const isLit = isActive || selected?.id === edge.id;
+              const d = `M ${String(x1)} ${String(ly0)} C ${String(cx)} ${String(ly0)}, ${String(cx)} ${String(ry0)}, ${String(x2)} ${String(ry0)} L ${String(x2)} ${String(ry1)} C ${String(cx)} ${String(ry1)}, ${String(cx)} ${String(ly1)}, ${String(x1)} ${String(ly1)} Z`;
+              return (
+                <g key={edge.id} {...marks.optionProps(edge.id)}>
+                  <path
+                    d={d}
+                    fill={isLit ? "#ffffff" : CATEGORY_COLOR[edge.cat]}
+                    opacity={isLit ? 1 : GRAPHIC_MIN_ALPHA}
+                    stroke={isActive ? "#ffffff" : DEEPSEA.abyssDeep}
+                    strokeWidth={isActive ? 4 : 1}
+                    style={{ cursor: "pointer" }}
+                    onClick={() => {
+                      marks.setActive(edge.id);
+                      setSelected(edge);
+                    }}
+                  />
+                  <text
+                    x={cx}
+                    y={(ly0 + ly1 + ry0 + ry1) / 4}
+                    textAnchor="middle"
+                    dominantBaseline="middle"
+                    fontSize={11}
+                    fill={DEEPSEA.ink}
+                    stroke={DEEPSEA.abyssDeep}
+                    strokeWidth={3}
+                    paintOrder="stroke"
+                    pointerEvents="none"
+                  >
+                    {CATEGORY_CUE[edge.cat].glyph}
+                  </text>
+                </g>
+              );
+            })}
+            {leftPlaced.map((p) => (
+              <g key={p.box.id} aria-hidden="true">
+                <rect
+                  x={LEFT_X}
+                  y={p.y0}
+                  width={BOX_W}
+                  height={Math.max(1, p.y1 - p.y0)}
+                  fill={CATEGORY_COLOR[p.box.cat]}
+                />
+                <text
+                  x={LEFT_X - 8}
+                  y={(p.y0 + p.y1) / 2}
+                  textAnchor="end"
+                  dominantBaseline="middle"
+                  fontSize={11}
+                  fontFamily="'IBM Plex Mono', monospace"
+                  fill={DEEPSEA.ink}
+                >
+                  {p.box.label}
+                </text>
+              </g>
+            ))}
+            {rightPlaced.map((p) => (
+              <g key={p.box.id} aria-hidden="true">
+                <rect
+                  x={rightX}
+                  y={p.y0}
+                  width={BOX_W}
+                  height={Math.max(1, p.y1 - p.y0)}
+                  fill={CATEGORY_COLOR[p.box.cat]}
+                />
+                <text
+                  x={rightX + BOX_W + 8}
+                  y={(p.y0 + p.y1) / 2}
+                  textAnchor="start"
+                  dominantBaseline="middle"
+                  fontSize={11}
+                  fontFamily="'IBM Plex Mono', monospace"
+                  fill={DEEPSEA.ink}
+                >
+                  {p.box.label}
+                </text>
+              </g>
+            ))}
+          </svg>
+        </div>
+      </Pane>
 
       {selected ? (
-        <aside
-          style={{
-            width: 280,
-            padding: "20px 22px",
-            background: "rgba(8, 11, 18, 0.9)",
-            borderLeft: `1px solid rgba(43, 233, 200, 0.18)`,
-            color: DEEPSEA.ink,
-            fontFamily: "'IBM Plex Mono', monospace",
+        <EdgeDetail
+          title="Ribbon detail"
+          edge={selected}
+          onClose={() => {
+            setSelected(null);
           }}
-        >
-          <div style={{ fontFamily: "'Instrument Serif', serif", fontStyle: "italic", fontSize: 20, marginBottom: 6 }}>Ribbon detail</div>
-          <div style={{ fontSize: 11, color: CATEGORY_COLOR[selected.cat], textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 14 }}>
-            {selected.cat}
-          </div>
-          <div style={{ fontSize: 13, lineHeight: 1.8 }}>
-            <div>{selected.fromId.slice(2)}</div>
-            <div style={{ color: DEEPSEA.inkDim }}>→</div>
-            <div>{selected.toId === "d:internet" ? "the internet" : selected.toId.slice(2)}</div>
-            <div style={{ marginTop: 10, color: DEEPSEA.inkDim }}>{selected.weight} connection(s)</div>
-          </div>
-        </aside>
+        />
       ) : null}
     </div>
   );
