@@ -203,6 +203,8 @@ host.mapMethod<ParamsOf<Contract, "report.load">, ResultOf<Contract, "report.loa
 host.mapMethod<Record<string, never>, ResultOf<Contract, "network.scan">>(
   "network.scan",
   async () => {
+    // Set by npm run a11y, which starts the app to read its UI and must not sweep the network.
+    if (process.env.RUSNET_NO_SCAN) return { deviceCount: 0 };
     patchStatus({ scanning: true, error: undefined });
     const basename = join(tmpdir(), `rusnet-scan-${String(Date.now())}`);
     try {

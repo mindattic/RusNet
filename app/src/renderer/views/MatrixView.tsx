@@ -107,13 +107,22 @@ export function MatrixView() {
                 const edge = cellByKey.get(`${r.id}|${c.id}`);
                 const isSelected = selected?.id === edge?.id;
                 const intensity = edge ? 0.15 + 0.85 * Math.sqrt(edge.weight / maxWeight) : 0;
+                const name = edge ? `${r.label} → ${c.label}: ${String(edge.weight)} connection(s)` : undefined;
+                // Only a cell with traffic is a control; an empty one is just space in the grid.
+                const Cell = edge ? "button" : "div";
                 return (
-                  <div
+                  <Cell
                     key={c.id}
-                    onClick={() => {
-                      if (edge) setSelected(edge);
-                    }}
-                    title={edge ? `${r.label} → ${c.label}: ${String(edge.weight)} connection(s)` : undefined}
+                    type={edge ? "button" : undefined}
+                    aria-label={name}
+                    onClick={
+                      edge
+                        ? () => {
+                            setSelected(edge);
+                          }
+                        : undefined
+                    }
+                    title={name}
                     style={{
                       gridRow: ri + 2,
                       gridColumn: ci + 2,
@@ -121,6 +130,9 @@ export function MatrixView() {
                       alignItems: "center",
                       justifyContent: "center",
                       cursor: edge ? "pointer" : "default",
+                      padding: 0,
+                      border: "none",
+                      background: "none",
                     }}
                   >
                     {edge ? (
@@ -135,7 +147,7 @@ export function MatrixView() {
                         }}
                       />
                     ) : null}
-                  </div>
+                  </Cell>
                 );
               })}
             </Fragment>

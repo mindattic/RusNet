@@ -74,13 +74,26 @@ export function DonutCard({
           </text>
         </svg>
         <ul className="rn-inv-legend">
-          {entries.map((e, i) => (
-            <li key={e.label} className={onSlice ? "is-clickable" : undefined} onClick={click(e.label)}>
-              <span className="rn-inv-swatch" style={{ background: color(e.label, i) }} />
-              <span className="rn-inv-legend__label">{e.label}</span>
-              <span className="rn-inv-legend__n">{e.value}</span>
-            </li>
-          ))}
+          {entries.map((e, i) => {
+            const row = (
+              <>
+                <span className="rn-inv-swatch" style={{ background: color(e.label, i) }} />
+                <span className="rn-inv-legend__label">{e.label}</span>
+                <span className="rn-inv-legend__n">{e.value}</span>
+              </>
+            );
+            return (
+              <li key={e.label}>
+                {onSlice ? (
+                  <button type="button" className="rn-inv-legend__row is-clickable" onClick={click(e.label)}>
+                    {row}
+                  </button>
+                ) : (
+                  <span className="rn-inv-legend__row">{row}</span>
+                )}
+              </li>
+            );
+          })}
           {entries.length === 0 ? <li className="rn-inv-muted">Nothing to show.</li> : null}
         </ul>
       </div>

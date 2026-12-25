@@ -13,4 +13,7 @@ const app = defineApp({
   ],
 });
 
+// The registry's page paths, for npm run a11y to visit each one.
+document.documentElement.dataset.pages = JSON.stringify(app.registry.pages.map((page) => page.path ?? `/${page.id}`));
+
 mountApp(app, "#root", { contract, role: "electron" });

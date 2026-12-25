@@ -111,17 +111,24 @@
   overflow: auto;
   font-size: 12px;
 }
-.rn-inv-legend li {
+.rn-inv-legend__row {
+  box-sizing: border-box;
+  width: 100%;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 2px 4px;
   border-radius: 4px;
 }
-.rn-inv-legend li.is-clickable {
+.rn-inv-legend__row.is-clickable {
   cursor: pointer;
 }
-.rn-inv-legend li.is-clickable:hover {
+.rn-inv-legend__row.is-clickable:hover {
   background: var(--ma-hover);
 }
 .rn-inv-swatch {
